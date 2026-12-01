@@ -10,6 +10,7 @@ using CodeDesignPlus.Net.Microservice.Commons.MediatR;
 using CodeDesignPlus.Net.Redis.Cache.Extensions;
 using CodeDesignPlus.Net.Vault.Extensions;
 using NodaTime.Serialization.JsonNet;
+using CodeDesignPlus.Net.Microservice.Notification.Infrastructure.Extensions;
 
 var builder = WebApplication.CreateSlimBuilder(args);
 
@@ -50,6 +51,9 @@ builder.Services.AddCoreSwagger<Program>(builder.Configuration);
 builder.Services.AddCache(builder.Configuration);
 builder.Services.AddResources<Program>(builder.Configuration);
 builder.Services.AddHealthChecksServices();
+
+// El registro del teléfono para la push (pendings/776). Usa el mismo IRoleDirectory que la bandeja.
+builder.Services.AddPushNotifications(builder.Configuration);
 
 var app = builder.Build();
 

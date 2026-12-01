@@ -1,6 +1,8 @@
 using CodeDesignPlus.Net.Microservice.Notification.Domain.Constants;
 using CodeDesignPlus.Net.Microservice.Notification.Domain.Enums;
 using CodeDesignPlus.Net.Microservice.Notification.Domain.Services;
+using CodeDesignPlus.Net.Hangfire.Abstractions;
+using CodeDesignPlus.Net.Microservice.Notification.Application.Notifications.Commands.SendPush;
 
 namespace CodeDesignPlus.Net.Microservice.Notification.Application.Notifications.Commands.Notify;
 
@@ -15,8 +17,13 @@ namespace CodeDesignPlus.Net.Microservice.Notification.Application.Notifications
 /// asi que <c>WasSuccess</c> quiere decir "no exploto", no "llego". Quien lo lea despues debe mirar
 /// <c>DeliveredAt</c>.
 /// </para>
+/// <para>
+/// La push al teléfono va por un job de Hangfire que se encola después de guardar (pendings/776): el stream gRPC no
+/// espera al proveedor de push, y si la push falla el aviso ya está en la bandeja. No van por push los avisos que nacen
+/// cerrados, las reentregas ni los de plataforma (sin tenant).
+/// </para>
 /// </remarks>
-public class NotifyCommandHandler(INotifierGateway notifier, INotificationsRepository repository)
+public class NotifyCommandHandler(INotifierGateway notifier, INotificationsRepository repository, IPushGateway pushGateway, IJobService jobService, ILogger<NotifyCommandHandler> logger)
     : IRequestHandler<NotifyCommand, bool>
 {
     /// <summary>Persiste el aviso y lo empuja segun su audiencia.</summary>
@@ -83,6 +90,33 @@ public class NotifyCommandHandler(INotifierGateway notifier, INotificationsRepos
 
         await repository.CreateAsync(aggregate, cancellationToken);
 
+        EnqueuePush(request);
+
         return aggregate.WasSuccess;
+    }
+
+    /// <summary>
+    /// Encola la push del aviso si va a algún tenant y la push está encendida.
+    /// </summary>
+    /// <remarks>
+    /// Un fallo al encolar no se propaga: el aviso ya está guardado y el emisor no tiene por qué reintentarlo.
+    /// </remarks>
+    private void EnqueuePush(NotifyCommand request)
+    {
+        if (request.Tenant == Guid.Empty || !pushGateway.IsEnabled)
+        {
+            return;
+        }
+
+        try
+        {
+            var command = new SendPushCommand(request.Id, request.Tenant);
+
+            jobService.Enqueue<IMediator>(mediator => mediator.Send(command, default));
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Push for notification {NotificationId} could not be enqueued; the notice stays in the inbox", request.Id);
+        }
     }
 }

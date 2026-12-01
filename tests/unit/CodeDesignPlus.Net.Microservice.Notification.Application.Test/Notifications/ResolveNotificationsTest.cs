@@ -75,7 +75,7 @@ public class ResolveNotificationsTest
         resolutions.Add(NotificationResolutionAggregate.Create(Tenant, Kind, "expenses", ExpenseId, Approver, Approved));
 
         // Act
-        await new NotifyCommandHandler(notifier.Object, repository.Object).Handle(Notice(Requested), default);
+        await new NotifyCommandHandler(notifier.Object, repository.Object, Mock.Of<IPushGateway>(), Mock.Of<IJobService>(), NullLogger<NotifyCommandHandler>.Instance).Handle(Notice(Requested), default);
 
         // Assert
         Assert.Equal(Approved, stored!.ResolvedAt);
@@ -92,7 +92,7 @@ public class ResolveNotificationsTest
         resolutions.Add(NotificationResolutionAggregate.Create(Tenant, Kind, "expenses", ExpenseId, Approver, Approved));
 
         // Act
-        await new NotifyCommandHandler(notifier.Object, repository.Object).Handle(Notice(Approved.Plus(Duration.FromHours(1))), default);
+        await new NotifyCommandHandler(notifier.Object, repository.Object, Mock.Of<IPushGateway>(), Mock.Of<IJobService>(), NullLogger<NotifyCommandHandler>.Instance).Handle(Notice(Approved.Plus(Duration.FromHours(1))), default);
 
         // Assert
         Assert.Null(stored!.ResolvedAt);
@@ -134,7 +134,7 @@ public class ResolveNotificationsTest
     {
         // Arrange
         resolutions.Add(NotificationResolutionAggregate.Create(Tenant, Kind, "expenses", ExpenseId, Approver, Approved));
-        await new NotifyCommandHandler(notifier.Object, repository.Object).Handle(Notice(Requested), default);
+        await new NotifyCommandHandler(notifier.Object, repository.Object, Mock.Of<IPushGateway>(), Mock.Of<IJobService>(), NullLogger<NotifyCommandHandler>.Instance).Handle(Notice(Requested), default);
 
         var reads = new Mock<INotificationReadRepository>();
         reads.Setup(x => x.GetReadIdsAsync(Tenant, Approver, It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);

@@ -1,6 +1,7 @@
 {
   "language": "pt",
   "errors": {
-    "300": "Erro desconhecido."
+    "300": "Erro desconhecido.",
+    "301": "Essa plataforma de notificações push não é compatível."
   }
 }

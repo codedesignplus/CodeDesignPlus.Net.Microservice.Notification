@@ -1,6 +1,7 @@
 {
   "language": "en",
   "errors": {
-    "300": "UnknownError"
+    "300": "UnknownError",
+    "301": "The push platform is not supported."
   }
 }

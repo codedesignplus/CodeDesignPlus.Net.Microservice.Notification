@@ -117,7 +117,7 @@ public class StratumTest
         repository.Verify(x => x.CreateAsync(It.IsAny<NotificationsAggregate>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
-    private NotifyCommandHandler BuildNotifyHandler() => new(notifier.Object, repository.Object);
+    private NotifyCommandHandler BuildNotifyHandler() => new(notifier.Object, repository.Object, Mock.Of<IPushGateway>(), Mock.Of<IJobService>(), NullLogger<NotifyCommandHandler>.Instance);
 
     private static NotifyCommand NoticeFor(Audience audience) => new(
         Id, Tenant, audience, "invoice.issued", "Cuenta de cobro emitida",

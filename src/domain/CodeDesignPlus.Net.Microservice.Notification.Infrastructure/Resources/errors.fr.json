@@ -1,6 +1,7 @@
 {
   "language": "fr",
   "errors": {
-    "300": "Erreur inconnue."
+    "300": "Erreur inconnue.",
+    "301": "Cette plateforme de notifications push n'est pas prise en charge."
   }
 }

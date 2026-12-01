@@ -8,6 +8,7 @@ using CodeDesignPlus.Net.Microservice.Notification.Domain.Services;
 using CodeDesignPlus.Net.Microservice.Notification.gRpc.Hubs;
 using CodeDesignPlus.Net.Microservice.Notification.gRpc.Services;
 using CodeDesignPlus.Net.Microservice.Notification.Infrastructure.Services;
+using CodeDesignPlus.Net.Microservice.Notification.Infrastructure.Extensions;
 using CodeDesignPlus.Net.Mongo.Extensions;
 using CodeDesignPlus.Net.Observability.Extensions;
 using CodeDesignPlus.Net.RabbitMQ.Extensions;
@@ -57,6 +58,9 @@ builder.Services.AddHealthChecksServices();
 builder.Services.AddSingleton<INotifierGateway, SignalRNotifierAdapter<MainHub>>();
 builder.Services.AddSingleton<IUserIdProvider, UserIdProvider>();
 builder.Services.AddScoped<INotificationDeliveryService, SignalRNotificationDeliveryService>();
+
+// La push al teléfono: el job de Hangfire que encola NotifyCommandHandler la envía desde aquí (pendings/776).
+builder.Services.AddPushNotifications(builder.Configuration);
 
 // SignalR con Redis Backplane usando IRedisFactory del SDK CodeDesignPlus.Net.Redis.
 // El ConnectionFactory se resuelve post-build capturando app.Services,

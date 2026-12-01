@@ -1,5 +1,7 @@
 using CodeDesignPlus.Net.Microservice.Notification.Application.Notifications.Commands.MarkAllAsRead;
 using CodeDesignPlus.Net.Microservice.Notification.Application.Notifications.Commands.MarkAsRead;
+using CodeDesignPlus.Net.Microservice.Notification.Application.Notifications.Commands.RegisterDevice;
+using CodeDesignPlus.Net.Microservice.Notification.Application.Notifications.Commands.UnregisterDevice;
 using CodeDesignPlus.Net.Microservice.Notification.Application.Notifications.DataTransferObjects;
 using CodeDesignPlus.Net.Microservice.Notification.Application.Notifications.Queries.GetInbox;
 using CodeDesignPlus.Net.Microservice.Notification.Application.Notifications.Queries.GetInboxKinds;
@@ -100,6 +102,46 @@ public class NotificationController(IMediator mediator) : ControllerBase
     public async Task<IActionResult> MarkAllAsRead(CancellationToken cancellationToken)
     {
         await mediator.Send(new MarkAllAsReadCommand(), cancellationToken);
+
+        return NoContent();
+    }
+
+    /// <summary>
+    /// Registra o pone al día el teléfono de quien llama para que le lleguen los avisos por push.
+    /// </summary>
+    /// <remarks>
+    /// El usuario sale del token y las etiquetas las calcula el servidor con los roles de la persona en cada tenant
+    /// de la lista; los tenants donde no tiene ningún rol se descartan. Es idempotente: se llama al iniciar sesión, al
+    /// cambiar de tenant y cada vez que el servicio de push renueva el token.
+    /// </remarks>
+    /// <param name="installationId">Identificador que el teléfono genera una vez y conserva.</param>
+    /// <param name="data">La plataforma, el token de push y los tenants de la persona.</param>
+    /// <param name="cancellationToken">Token de cancelacion.</param>
+    [HttpPut("devices/{installationId:guid}")]
+    [Description("Register the caller's phone for push notifications")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> RegisterDevice(Guid installationId, [FromBody] RegisterDeviceDto data, CancellationToken cancellationToken)
+    {
+        await mediator.Send(new RegisterDeviceCommand(installationId, data.Platform, data.PushChannel, data.Tenants), cancellationToken);
+
+        return NoContent();
+    }
+
+    /// <summary>
+    /// Da de baja el teléfono: deja de recibir avisos por push. Se llama al cerrar sesión.
+    /// </summary>
+    /// <param name="installationId">Identificador de la instalación del teléfono.</param>
+    /// <param name="cancellationToken">Token de cancelacion.</param>
+    [HttpDelete("devices/{installationId:guid}")]
+    [Description("Unregister the caller's phone from push notifications")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> UnregisterDevice(Guid installationId, CancellationToken cancellationToken)
+    {
+        await mediator.Send(new UnregisterDeviceCommand(installationId), cancellationToken);
 
         return NoContent();
     }

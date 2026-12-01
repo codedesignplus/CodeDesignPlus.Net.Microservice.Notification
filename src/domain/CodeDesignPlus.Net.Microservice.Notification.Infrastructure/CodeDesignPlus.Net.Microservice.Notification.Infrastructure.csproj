@@ -16,4 +16,7 @@
   <ItemGroup>
     <EmbeddedResource Include="Resources\errors.*.json" LogicalName="%(Filename)%(Extension)" WithCulture="false" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Azure.NotificationHubs" Version="4.2.0" />
+  </ItemGroup>
 </Project>

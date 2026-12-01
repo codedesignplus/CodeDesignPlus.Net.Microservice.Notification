@@ -12,3 +12,6 @@ global using CodeDesignPlus.Net.Serializers;
 global using NodaTime;
 global using CodeDesignPlus.Net.Microservice.Notification.Domain;
 global using CodeDesignPlus.Net.Microservice.Notification.Domain.Repositories;
+global using CodeDesignPlus.Net.Microservice.Notification.Domain.Services;
+global using CodeDesignPlus.Net.Hangfire.Abstractions;
+global using Microsoft.Extensions.Logging.Abstractions;

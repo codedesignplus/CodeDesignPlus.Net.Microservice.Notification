@@ -7,6 +7,7 @@
 	</PropertyGroup>
 	<ItemGroup>
 		<PackageReference Include="CodeDesignPlus.Net.Generator" Version="1.0.0-beta.14161" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+		<PackageReference Include="CodeDesignPlus.Net.Hangfire.Abstractions" Version="1.0.0-beta.14161" />
 		<PackageReference Include="CodeDesignPlus.Net.Redis.Abstractions" Version="1.0.0-beta.14161" />
 		<PackageReference Include="CodeDesignPlus.Net.PubSub.Abstractions" Version="1.0.0-beta.14161" />
 		<PackageReference Include="CodeDesignPlus.Net.Cache.Abstractions" Version="1.0.0-beta.14161" />
