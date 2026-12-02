@@ -71,7 +71,7 @@ public class NotifyCommandHandler(INotifierGateway notifier, INotificationsRepos
                 case AudienceKind.Role:
                     foreach (var role in request.Audience.Values)
                         await notifier.SendToGroupAsync(
-                            GroupConstants.BuildTenantGroupName(request.Tenant, $"Role:{role}"),
+                            GroupConstants.BuildRoleGroupName(request.Tenant, role),
                             request.Kind, payload, cancellationToken);
                     break;
 
