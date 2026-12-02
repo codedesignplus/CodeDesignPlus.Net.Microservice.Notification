@@ -73,6 +73,6 @@ public interface INotificationsRepository : IRepositoryBase
     /// <param name="resolvedBy">Quien hizo la tarea.</param>
     /// <param name="resolvedAt">Cuando.</param>
     /// <param name="cancellationToken">Token de cancelacion.</param>
-    /// <returns>Cuantos avisos se cerraron.</returns>
-    Task<long> ResolveAsync(Guid tenant, IReadOnlyCollection<string> kinds, string module, string aggregateId, Guid resolvedBy, Instant resolvedAt, CancellationToken cancellationToken);
+    /// <returns>Cuantos avisos se cerraron y a quien iba dirigido cada uno, para anunciar el cierre a quien los tenia.</returns>
+    Task<ResolvedNotices> ResolveAsync(Guid tenant, IReadOnlyCollection<string> kinds, string module, string aggregateId, Guid resolvedBy, Instant resolvedAt, CancellationToken cancellationToken);
 }

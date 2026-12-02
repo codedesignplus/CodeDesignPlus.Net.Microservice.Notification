@@ -28,39 +28,3 @@ public class Validator : AbstractValidator<ResolveNotificationsCommand>
         RuleFor(x => x.AggregateId).NotEmpty();
     }
 }
-
-/// <summary>
-/// Manejador de <see cref="ResolveNotificationsCommand"/>.
-/// </summary>
-/// <remarks>
-/// Primero guarda el cierre de cada tipo y despues cierra los avisos ya guardados. En ese orden, un aviso que se guarde entre
-/// los dos pasos tambien queda cerrado: lo cierra la consulta, o nace cerrado al ver el cierre.
-/// </remarks>
-public class ResolveNotificationsCommandHandler(INotificationsRepository repository) : IRequestHandler<ResolveNotificationsCommand, long>
-{
-    /// <summary>Guarda los cierres y cierra los avisos abiertos que cubren.</summary>
-    /// <returns>Cuantos avisos ya guardados se cerraron.</returns>
-    public async Task<long> Handle(ResolveNotificationsCommand request, CancellationToken cancellationToken)
-    {
-        var kinds = request.Kinds.Select(x => x.Trim()).Where(x => x.Length > 0).Distinct(StringComparer.Ordinal).ToList();
-
-        foreach (var kind in kinds)
-        {
-            var id = NotificationResolutionAggregate.IdFor(request.Tenant, kind, request.Module, request.AggregateId);
-
-            var existing = await repository.FindAsync<NotificationResolutionAggregate>(id, request.Tenant, cancellationToken);
-
-            if (existing is null)
-            {
-                await repository.CreateAsync(
-                    NotificationResolutionAggregate.Create(request.Tenant, kind, request.Module, request.AggregateId, request.ResolvedBy, request.ResolvedAt), cancellationToken);
-            }
-            else if (existing.Advance(request.ResolvedBy, request.ResolvedAt))
-            {
-                await repository.UpdateAsync(existing, cancellationToken);
-            }
-        }
-
-        return await repository.ResolveAsync(request.Tenant, kinds, request.Module, request.AggregateId, request.ResolvedBy, request.ResolvedAt, cancellationToken);
-    }
-}

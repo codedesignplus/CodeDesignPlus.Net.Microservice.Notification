@@ -209,17 +209,32 @@ public class NotificationsRepository(IServiceProvider serviceProvider, IOptions<
     }
 
     /// <inheritdoc/>
-    public async Task<long> ResolveAsync(Guid tenant, IReadOnlyCollection<string> kinds, string module, string aggregateId, Guid resolvedBy, Instant resolvedAt, CancellationToken cancellationToken)
+    /// <remarks>
+    /// The audiences are read with the same filter the update uses, right before it, so both hit the same index and no
+    /// new query shape is added. A notice stored between the two is still closed by the update, as before; it is just
+    /// not in the audiences, and its reader catches up on the next read of the inbox.
+    /// </remarks>
+    public async Task<ResolvedNotices> ResolveAsync(Guid tenant, IReadOnlyCollection<string> kinds, string module, string aggregateId, Guid resolvedBy, Instant resolvedAt, CancellationToken cancellationToken)
     {
+        var collection = base.GetCollection<NotificationsAggregate>();
+
+        var filter = BuildResolveFilter(tenant, kinds, module, aggregateId, resolvedAt);
+
+        var audiences = await collection.Find(filter).Project(x => x.Audience).ToListAsync(cancellationToken);
+
         var update = Builders<NotificationsAggregate>.Update
             .Set(x => x.ResolvedAt, resolvedAt)
             .Set(x => x.ResolvedBy, resolvedBy)
             .Set(x => x.UpdatedBy, resolvedBy)
             .Set(x => x.UpdatedAt, SystemClock.Instance.GetCurrentInstant());
 
-        var result = await base.GetCollection<NotificationsAggregate>()
-            .UpdateManyAsync(BuildResolveFilter(tenant, kinds, module, aggregateId, resolvedAt), update, cancellationToken: cancellationToken);
+        var result = await collection.UpdateManyAsync(filter, update, cancellationToken: cancellationToken);
 
-        return result.ModifiedCount;
+        if (result.ModifiedCount == 0)
+        {
+            return ResolvedNotices.None;
+        }
+
+        return new ResolvedNotices(result.ModifiedCount, [.. audiences.OfType<Domain.ValueObjects.Audience>()]);
     }
 }

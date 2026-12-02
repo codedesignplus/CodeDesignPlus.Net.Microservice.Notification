@@ -54,10 +54,10 @@ public class ResolveNotificationsTest
         // Arrange
         repository
             .Setup(x => x.ResolveAsync(Tenant, It.Is<IReadOnlyCollection<string>>(k => k.Single() == Kind), "expenses", ExpenseId, Approver, Approved, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(2);
+            .ReturnsAsync(new ResolvedNotices(2, [Audience.ForRoles(["council"]), Audience.ForRoles(["council"])]));
 
         // Act
-        var closed = await new ResolveNotificationsCommandHandler(repository.Object)
+        var closed = await new ResolveNotificationsCommandHandler(repository.Object, notifier.Object, NullLogger<ResolveNotificationsCommandHandler>.Instance)
             .Handle(new ResolveNotificationsCommand(Tenant, [Kind], "expenses", ExpenseId, Approver, Approved), default);
 
         // Assert
