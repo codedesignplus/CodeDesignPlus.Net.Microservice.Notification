@@ -9,6 +9,7 @@ using CodeDesignPlus.Net.Microservice.Notification.Application.Notifications.Que
 using Mediator;
 using Microsoft.AspNetCore.Mvc;
 using CodeDesignPlus.Net.Core.Abstractions.Models.Pager;
+using System.ComponentModel;
 
 namespace CodeDesignPlus.Net.Microservice.Notification.Rest.Controllers;
 
@@ -37,6 +38,7 @@ public class NotificationController(IMediator mediator) : ControllerBase
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>A page of notifications.</returns>
     [HttpGet]
+    [Description("Get the caller's notification inbox")]
     [ProducesResponseType<Pagination<NotificationDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetInbox(
         [FromQuery] C.Criteria criteria,
@@ -53,6 +55,7 @@ public class NotificationController(IMediator mediator) : ControllerBase
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The kinds, in alphabetical order.</returns>
     [HttpGet("kinds")]
+    [Description("Get the distinct notification kinds in the caller's inbox")]
     [ProducesResponseType<string[]>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetInboxKinds(CancellationToken cancellationToken)
         => Ok(await mediator.Send(new GetInboxKindsQuery(), cancellationToken));
@@ -66,6 +69,7 @@ public class NotificationController(IMediator mediator) : ControllerBase
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The number of unread notifications.</returns>
     [HttpGet("unread-count")]
+    [Description("Get the caller's unread notification count")]
     [ProducesResponseType<long>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetUnreadCount(CancellationToken cancellationToken)
         => Ok(await mediator.Send(new GetUnreadCountQuery(), cancellationToken));
@@ -81,6 +85,7 @@ public class NotificationController(IMediator mediator) : ControllerBase
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The notification was marked as read.</returns>
     [HttpPost("{id:guid}/read")]
+    [Description("Mark one notification as read")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> MarkAsRead(Guid id, CancellationToken cancellationToken)
     {
@@ -99,6 +104,7 @@ public class NotificationController(IMediator mediator) : ControllerBase
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The notifications were marked as read.</returns>
     [HttpPost("read-all")]
+    [Description("Mark every notification as read")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> MarkAllAsRead(CancellationToken cancellationToken)
     {
@@ -120,6 +126,7 @@ public class NotificationController(IMediator mediator) : ControllerBase
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The phone was registered.</returns>
     [HttpPut("devices/{installationId:guid}")]
+    [Description("Register the caller's phone for push notifications")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> RegisterDevice(Guid installationId, [FromBody] RegisterDeviceDto data, CancellationToken cancellationToken)
     {
@@ -138,6 +145,7 @@ public class NotificationController(IMediator mediator) : ControllerBase
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The phone was unregistered.</returns>
     [HttpDelete("devices/{installationId:guid}")]
+    [Description("Unregister the caller's phone from push notifications")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> UnregisterDevice(Guid installationId, CancellationToken cancellationToken)
     {
