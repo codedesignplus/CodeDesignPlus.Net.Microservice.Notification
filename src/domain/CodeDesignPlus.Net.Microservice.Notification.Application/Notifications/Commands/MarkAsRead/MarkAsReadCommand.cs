@@ -4,7 +4,7 @@ namespace CodeDesignPlus.Net.Microservice.Notification.Application.Notifications
 /// Deja constancia de que el lector vio un aviso.
 /// </summary>
 /// <param name="NotificationId">El aviso leido.</param>
-public record MarkAsReadCommand(Guid NotificationId) : IRequest;
+public record MarkAsReadCommand(Guid NotificationId) : ICommand;
 
 /// <summary>Validador de <see cref="MarkAsReadCommand"/>.</summary>
 public class Validator : AbstractValidator<MarkAsReadCommand>

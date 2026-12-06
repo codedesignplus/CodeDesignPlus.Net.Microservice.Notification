@@ -17,7 +17,7 @@ namespace CodeDesignPlus.Net.Microservice.Notification.Application.Notifications
 /// </remarks>
 /// <param name="Criteria">Filtros, orden y pagina, como en cualquier listado de la plataforma.</param>
 /// <param name="UnreadOnly">Solo los que aun no ha acusado.</param>
-public record GetInboxQuery(C.Criteria Criteria, bool UnreadOnly = false) : IRequest<Pagination<NotificationDto>>;
+public record GetInboxQuery(C.Criteria Criteria, bool UnreadOnly = false) : IQuery<Pagination<NotificationDto>>;
 
 /// <summary>Validador de <see cref="GetInboxQuery"/>.</summary>
 public class Validator : AbstractValidator<GetInboxQuery>

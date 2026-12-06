@@ -147,7 +147,7 @@ public class ResolveNotificationsLivePushTest
             .Setup(x => x.ResolveAsync(Tenant, It.IsAny<IReadOnlyCollection<string>>(), Module, ExpenseId, Approver, Approved, It.IsAny<CancellationToken>()))
             .ReturnsAsync(resolved);
 
-    private Task<long> ResolveAsync()
+    private ValueTask<long> ResolveAsync()
         => new ResolveNotificationsCommandHandler(repository.Object, notifier.Object, logger.Object)
             .Handle(new ResolveNotificationsCommand(Tenant, [Kind], Module, ExpenseId, Approver, Approved), default);
 

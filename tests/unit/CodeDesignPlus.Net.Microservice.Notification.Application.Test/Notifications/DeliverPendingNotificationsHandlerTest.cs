@@ -2,7 +2,7 @@ using CodeDesignPlus.Net.Microservice.Notification.Application.Notifications.Com
 using CodeDesignPlus.Net.Microservice.Notification.Domain.Repositories;
 using CodeDesignPlus.Net.Microservice.Notification.Domain.Services;
 using CodeDesignPlus.Net.Microservice.Notification.Domain.ValueObjects;
-using MediatR;
+using Mediator;
 using Microsoft.Extensions.Logging;
 using Moq;
 
@@ -37,7 +37,7 @@ public class DeliverPendingNotificationsHandlerTest
             .ThrowsAsync(new InvalidOperationException("conexion caida"));
 
         // Y si no llego ninguno, el job no puede terminar en verde.
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Handler().Handle(Comando(), CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await Handler().Handle(Comando(), CancellationToken.None));
     }
 
     [Fact]
@@ -90,7 +90,7 @@ public class DeliverPendingNotificationsHandlerTest
 
         await Handler().Handle(Comando(), CancellationToken.None);
 
-        mediator.Verify(x => x.Send(It.IsAny<IRequest<Unit>>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
+        mediator.Verify(x => x.Send(It.IsAny<ICommand<Unit>>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
     }
 
     private void DadosPendientes(params NotificationsAggregate[] avisos)

@@ -10,10 +10,18 @@ namespace CodeDesignPlus.Net.Microservice.Notification.Application.Notifications
 /// <b>le sirve a alguien que no estaba mirando la pantalla?</b> Si -> aqui. No -> push efimero.
 /// </remarks>
 /// <param name="Id">Generado por el emisor: es la clave de idempotencia frente a reentregas del bus.</param>
+/// <param name="Tenant">The tenant of the notice; empty for a platform notice sent to people or roles.</param>
+/// <param name="Audience">Who receives the notice: users, roles or the whole tenant.</param>
+/// <param name="Kind">The stable key of the kind of notice.</param>
+/// <param name="Title">The title shown when the client does not know the kind.</param>
+/// <param name="Body">The text of the notice.</param>
+/// <param name="Resource">The record the notice leads to, if any.</param>
+/// <param name="JsonPayload">The data that comes with the notice, serialized as JSON.</param>
+/// <param name="SentBy">Who sent the notice.</param>
 /// <param name="OccurredAt">Cuando ocurrio el hecho, que no es cuando se guarda el aviso.</param>
 public record NotifyCommand(
     Guid Id, Guid Tenant, Audience Audience, string Kind, string Title, string Body,
-    ResourceRef? Resource, string? JsonPayload, Guid SentBy, Instant OccurredAt) : IRequest<bool>;
+    ResourceRef? Resource, string? JsonPayload, Guid SentBy, Instant OccurredAt) : ICommand<bool>;
 
 /// <summary>
 /// Validador de <see cref="NotifyCommand"/>.

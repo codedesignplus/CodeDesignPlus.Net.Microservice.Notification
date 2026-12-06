@@ -20,10 +20,10 @@ public class DeliverPendingNotificationsCommandHandler(
     IMediator mediator,
     INotificationDeliveryService deliveryService,
     ILogger<DeliverPendingNotificationsCommandHandler> logger,
-    INotificationsRepository repository) : IRequestHandler<DeliverPendingNotificationsCommand, DeliverPendingResult>
+    INotificationsRepository repository) : ICommandHandler<DeliverPendingNotificationsCommand, DeliverPendingResult>
 {
     /// <summary>Reentrega los pendientes y deja constancia de cuantos llegaron y cuantos no.</summary>
-    public async Task<DeliverPendingResult> Handle(DeliverPendingNotificationsCommand request, CancellationToken cancellationToken)
+    public async ValueTask<DeliverPendingResult> Handle(DeliverPendingNotificationsCommand request, CancellationToken cancellationToken)
     {
         var pending = await repository.GetPendingByUserIdAsync(request.Tenant, request.UserId, cancellationToken);
 

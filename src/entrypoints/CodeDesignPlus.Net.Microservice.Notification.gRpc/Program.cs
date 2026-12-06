@@ -3,7 +3,7 @@ using CodeDesignPlus.Net.Logger.Extensions;
 using CodeDesignPlus.Net.Microservice.Commons.EntryPoints.gRpc.Interceptors;
 using CodeDesignPlus.Net.Microservice.Commons.FluentValidation;
 using CodeDesignPlus.Net.Microservice.Commons.HealthChecks;
-using CodeDesignPlus.Net.Microservice.Commons.MediatR;
+using CodeDesignPlus.Net.Microservice.Commons.Mediation;
 using CodeDesignPlus.Net.Microservice.Notification.Domain.Services;
 using CodeDesignPlus.Net.Microservice.Notification.gRpc.Hubs;
 using CodeDesignPlus.Net.Microservice.Notification.gRpc.Services;
@@ -40,7 +40,12 @@ builder.Services.AddGrpcReflection();
 
 builder.Services.AddVault(builder.Configuration);
 builder.Services.AddMapster();
-builder.Services.AddMediatR<CodeDesignPlus.Net.Microservice.Notification.Application.Startup>();
+builder.Services.AddMediator(options =>
+{
+    options.ServiceLifetime = ServiceLifetime.Scoped;
+    options.Assemblies = [typeof(CodeDesignPlus.Net.Microservice.Notification.Application.Startup)];
+});
+builder.Services.AddMediatorPipelines();
 builder.Services.AddFluentValidation<CodeDesignPlus.Net.Microservice.Notification.Application.Startup>();
 
 builder.Services.AddMongo<CodeDesignPlus.Net.Microservice.Notification.Infrastructure.Startup>(builder.Configuration);

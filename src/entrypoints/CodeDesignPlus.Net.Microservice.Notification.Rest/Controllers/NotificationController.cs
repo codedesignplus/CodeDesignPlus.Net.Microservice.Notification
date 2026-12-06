@@ -6,45 +6,38 @@ using CodeDesignPlus.Net.Microservice.Notification.Application.Notifications.Dat
 using CodeDesignPlus.Net.Microservice.Notification.Application.Notifications.Queries.GetInbox;
 using CodeDesignPlus.Net.Microservice.Notification.Application.Notifications.Queries.GetInboxKinds;
 using CodeDesignPlus.Net.Microservice.Notification.Application.Notifications.Queries.GetUnreadCount;
-using MediatR;
+using Mediator;
 using Microsoft.AspNetCore.Mvc;
 using CodeDesignPlus.Net.Core.Abstractions.Models.Pager;
-using System.ComponentModel;
 
 namespace CodeDesignPlus.Net.Microservice.Notification.Rest.Controllers;
 
 /// <summary>
-/// La bandeja de avisos del usuario que llama.
+/// Notifications: the inbox of the caller, what they have read and the phones that receive their push notifications.
 /// </summary>
 /// <remarks>
-/// Ningun endpoint recibe el usuario ni la copropiedad: los dos salen del token. Aceptarlos por
-/// parametro dejaria leer la bandeja de otro cambiando un identificador en la URL.
+/// No endpoint takes the user or the tenant: both come from the token, so a caller only ever sees their own inbox.
 /// </remarks>
+/// <param name="mediator">Mediator instance for sending commands and queries.</param>
 [ApiController]
 [Route("api/[controller]")]
 public class NotificationController(IMediator mediator) : ControllerBase
 {
     /// <summary>
-    /// Los avisos que le alcanzan al usuario, del mas reciente al mas antiguo.
+    /// Lists the caller's notifications
     /// </summary>
     /// <remarks>
-    /// Es un listado de criteria como cualquier otro de la plataforma, asi que la tabla del frontend se
-    /// escribe igual que las demas. Lo que llegue en <paramref name="criteria"/> solo puede estrechar la
-    /// bandeja: la audiencia se aplica antes y por dentro, no se puede ensanchar desde la URL.
-    /// <para>
-    /// <paramref name="unreadOnly"/> va aparte porque los acuses de lectura viven en otra coleccion: no
-    /// es un campo del aviso y el parser de criteria no puede resolverlo.
-    /// </para>
+    /// The notifications sent to the caller, to their roles or to the whole tenant, from the newest to the oldest. Filter,
+    /// sort and page with the query parameters; they can only narrow the inbox, never widen it. For example, the
+    /// notifications of one kind: <c>filters=kind=expenses.expense_approval_required&amp;limit=20</c>. A page holds at
+    /// most 100 notifications.
     /// </remarks>
-    /// <param name="criteria">Filtros, orden y pagina.</param>
-    /// <param name="unreadOnly">Solo los que aun no ha acusado.</param>
-    /// <param name="cancellationToken">Token de cancelacion.</param>
-    /// <returns>Una pagina de la bandeja.</returns>
+    /// <param name="criteria">Filters, order and paging.</param>
+    /// <param name="unreadOnly">Only the notifications the caller has not read yet.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>A page of notifications.</returns>
     [HttpGet]
-    [Description("Get the caller's notification inbox")]
-    [ProducesResponseType(typeof(Pagination<NotificationDto>), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<Pagination<NotificationDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetInbox(
         [FromQuery] C.Criteria criteria,
         [FromQuery] bool unreadOnly = false,
@@ -52,38 +45,42 @@ public class NotificationController(IMediator mediator) : ControllerBase
         => Ok(await mediator.Send(new GetInboxQuery(criteria, unreadOnly), cancellationToken));
 
     /// <summary>
-    /// The distinct notice kinds in the caller's inbox, to fill the inbox "kind" filter.
+    /// Lists the kinds of notification in the caller's inbox
     /// </summary>
     /// <remarks>
-    /// Same audience as <see cref="GetInbox"/>: user, roles and tenant come from the token, never from the URL.
+    /// Only the kinds the caller actually has, to fill a filter by kind. Each kind appears once.
     /// </remarks>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The kinds, in ordinal order.</returns>
+    /// <returns>The kinds, in alphabetical order.</returns>
     [HttpGet("kinds")]
-    [Description("Get the distinct notification kinds in the caller's inbox")]
-    [ProducesResponseType(typeof(string[]), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<string[]>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetInboxKinds(CancellationToken cancellationToken)
         => Ok(await mediator.Send(new GetInboxKindsQuery(), cancellationToken));
 
     /// <summary>
-    /// Cuantos avisos sin leer tiene, para el numerito de la campana.
+    /// Counts the caller's unread notifications
     /// </summary>
-    /// <param name="cancellationToken">Token de cancelacion.</param>
-    /// <returns>El conteo de no leidos.</returns>
+    /// <remarks>
+    /// The number to show on the notification bell.
+    /// </remarks>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The number of unread notifications.</returns>
     [HttpGet("unread-count")]
-    [Description("Get the caller's unread notification count")]
-    [ProducesResponseType(typeof(long), StatusCodes.Status200OK)]
+    [ProducesResponseType<long>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetUnreadCount(CancellationToken cancellationToken)
         => Ok(await mediator.Send(new GetUnreadCountQuery(), cancellationToken));
 
     /// <summary>
-    /// Deja constancia de que el usuario vio un aviso.
+    /// Marks a notification as read
     /// </summary>
-    /// <param name="id">El aviso leido.</param>
-    /// <param name="cancellationToken">Token de cancelacion.</param>
+    /// <remarks>
+    /// The mark belongs to the caller: other people who received the same notification still see it as unread. Marking a
+    /// notification that is already read changes nothing.
+    /// </remarks>
+    /// <param name="id">The identifier of the notification.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The notification was marked as read.</returns>
     [HttpPost("{id:guid}/read")]
-    [Description("Mark one notification as read")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> MarkAsRead(Guid id, CancellationToken cancellationToken)
     {
@@ -93,11 +90,15 @@ public class NotificationController(IMediator mediator) : ControllerBase
     }
 
     /// <summary>
-    /// Deja constancia de que el usuario vio todo lo pendiente.
+    /// Marks all the caller's notifications as read
     /// </summary>
-    /// <param name="cancellationToken">Token de cancelacion.</param>
+    /// <remarks>
+    /// Marks up to 2,000 notifications per request, from the newest. If the inbox holds more, call it again to mark the
+    /// rest.
+    /// </remarks>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The notifications were marked as read.</returns>
     [HttpPost("read-all")]
-    [Description("Mark every notification as read")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> MarkAllAsRead(CancellationToken cancellationToken)
     {
@@ -107,21 +108,19 @@ public class NotificationController(IMediator mediator) : ControllerBase
     }
 
     /// <summary>
-    /// Registra o pone al día el teléfono de quien llama para que le lleguen los avisos por push.
+    /// Registers the caller's phone for push notifications
     /// </summary>
     /// <remarks>
-    /// El usuario sale del token y las etiquetas las calcula el servidor con los roles de la persona en cada tenant
-    /// de la lista; los tenants donde no tiene ningún rol se descartan. Es idempotente: se llama al iniciar sesión, al
-    /// cambiar de tenant y cada vez que el servicio de push renueva el token.
+    /// The phone receives the push notifications of the caller in each tenant of the list where the caller has a role;
+    /// the other tenants are left out. Sending the same phone again replaces its registration, so call it after signing
+    /// in, after switching tenants and whenever the push service renews the token of the phone.
     /// </remarks>
-    /// <param name="installationId">Identificador que el teléfono genera una vez y conserva.</param>
-    /// <param name="data">La plataforma, el token de push y los tenants de la persona.</param>
-    /// <param name="cancellationToken">Token de cancelacion.</param>
+    /// <param name="installationId">The identifier the phone generates once and keeps (a UUID).</param>
+    /// <param name="data">The push service, the token of the phone and the caller's tenants.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The phone was registered.</returns>
     [HttpPut("devices/{installationId:guid}")]
-    [Description("Register the caller's phone for push notifications")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> RegisterDevice(Guid installationId, [FromBody] RegisterDeviceDto data, CancellationToken cancellationToken)
     {
         await mediator.Send(new RegisterDeviceCommand(installationId, data.Platform, data.PushChannel, data.Tenants), cancellationToken);
@@ -130,15 +129,16 @@ public class NotificationController(IMediator mediator) : ControllerBase
     }
 
     /// <summary>
-    /// Da de baja el teléfono: deja de recibir avisos por push. Se llama al cerrar sesión.
+    /// Unregisters the caller's phone from push notifications
     /// </summary>
-    /// <param name="installationId">Identificador de la instalación del teléfono.</param>
-    /// <param name="cancellationToken">Token de cancelacion.</param>
+    /// <remarks>
+    /// The phone stops receiving push notifications. Call it when the person signs out.
+    /// </remarks>
+    /// <param name="installationId">The identifier of the phone, the one used to register it.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The phone was unregistered.</returns>
     [HttpDelete("devices/{installationId:guid}")]
-    [Description("Unregister the caller's phone from push notifications")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> UnregisterDevice(Guid installationId, CancellationToken cancellationToken)
     {
         await mediator.Send(new UnregisterDeviceCommand(installationId), cancellationToken);

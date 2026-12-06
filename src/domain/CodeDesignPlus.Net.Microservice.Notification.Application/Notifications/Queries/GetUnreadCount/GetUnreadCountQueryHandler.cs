@@ -17,10 +17,10 @@ public class GetUnreadCountQueryHandler(
     INotificationsRepository repository,
     INotificationReadRepository readRepository,
     IUserContext user,
-    IRoleDirectory roleDirectory) : IRequestHandler<GetUnreadCountQuery, long>
+    IRoleDirectory roleDirectory) : IQueryHandler<GetUnreadCountQuery, long>
 {
     /// <summary>Cuenta lo que le alcanza al lector y aun no ha acusado.</summary>
-    public async Task<long> Handle(GetUnreadCountQuery request, CancellationToken cancellationToken)
+    public async ValueTask<long> Handle(GetUnreadCountQuery request, CancellationToken cancellationToken)
     {
         // Los roles de esta copropiedad, no los del claim: el contador tiene que contar exactamente lo
         // mismo que la bandeja, o la campana anuncia avisos que no aparecen al abrirla.

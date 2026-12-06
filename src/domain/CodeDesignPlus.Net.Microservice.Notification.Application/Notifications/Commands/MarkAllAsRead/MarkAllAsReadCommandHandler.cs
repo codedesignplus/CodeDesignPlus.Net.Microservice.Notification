@@ -17,13 +17,13 @@ public class MarkAllAsReadCommandHandler(
     INotificationsRepository repository,
     INotificationReadRepository readRepository,
     IUserContext user,
-    IRoleDirectory roleDirectory) : IRequestHandler<MarkAllAsReadCommand>
+    IRoleDirectory roleDirectory) : ICommandHandler<MarkAllAsReadCommand>
 {
     private const int TamanoDePagina = 100;
     private const int MaximoDePaginas = 20;
 
     /// <summary>Acusa todo lo que le alcanza al lector.</summary>
-    public async Task Handle(MarkAllAsReadCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Unit> Handle(MarkAllAsReadCommand request, CancellationToken cancellationToken)
     {
         // Se resuelven una vez y no por pagina: son los mismos durante todo el recorrido, y pedirlos en
         // cada vuelta convertiria un acuse masivo en veinte consultas al directorio.
@@ -38,7 +38,7 @@ public class MarkAllAsReadCommandHandler(
             var avisos = (await repository.GetInboxAsync(user.Tenant, user.IdUser, roles, criteria, null, false, cancellationToken)).Data.ToList();
 
             if (avisos.Count == 0)
-                return;
+                return Unit.Value;
 
             var yaLeidos = await readRepository.GetReadIdsAsync(user.Tenant, user.IdUser, avisos.Select(x => x.Id), cancellationToken);
 
@@ -50,7 +50,9 @@ public class MarkAllAsReadCommandHandler(
             }
 
             if (avisos.Count < TamanoDePagina)
-                return;
+                return Unit.Value;
         }
+
+        return Unit.Value;
     }
 }

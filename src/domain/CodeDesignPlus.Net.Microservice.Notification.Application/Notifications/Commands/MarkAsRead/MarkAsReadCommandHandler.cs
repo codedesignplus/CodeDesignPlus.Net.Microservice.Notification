@@ -8,11 +8,15 @@ namespace CodeDesignPlus.Net.Microservice.Notification.Application.Notifications
 /// revela nada —no devuelve su contenido— y la comprobacion costaria una lectura extra en el camino mas
 /// frecuente de la campana. Lo que si lleva es el tenant, para que el acuse no cruce copropiedades.
 /// </remarks>
-public class MarkAsReadCommandHandler(INotificationReadRepository repository, IUserContext user) : IRequestHandler<MarkAsReadCommand>
+public class MarkAsReadCommandHandler(INotificationReadRepository repository, IUserContext user) : ICommandHandler<MarkAsReadCommand>
 {
     /// <summary>Registra el acuse.</summary>
-    public Task Handle(MarkAsReadCommand request, CancellationToken cancellationToken)
-        => repository.MarkAsReadAsync(
+    public async ValueTask<Unit> Handle(MarkAsReadCommand request, CancellationToken cancellationToken)
+    {
+        await repository.MarkAsReadAsync(
             NotificationReadAggregate.Create(request.NotificationId, user.IdUser, user.Tenant),
             cancellationToken);
+
+        return Unit.Value;
+    }
 }

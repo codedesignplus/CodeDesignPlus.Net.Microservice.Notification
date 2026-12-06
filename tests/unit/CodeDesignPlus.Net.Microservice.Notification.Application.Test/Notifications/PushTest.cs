@@ -2,7 +2,10 @@ using System.Linq.Expressions;
 using CodeDesignPlus.Net.Microservice.Notification.Application.Notifications.Commands.Notify;
 using CodeDesignPlus.Net.Microservice.Notification.Application.Notifications.Commands.SendPush;
 using CodeDesignPlus.Net.Microservice.Notification.Domain.ValueObjects;
-using MediatR;
+using Hangfire;
+using Hangfire.Common;
+using Hangfire.Storage;
+using Mediator;
 
 namespace CodeDesignPlus.Net.Microservice.Notification.Application.Test.Notifications;
 
@@ -138,6 +141,33 @@ public class PushTest
 
         // Assert
         Assert.True(result);
+    }
+
+    /// <summary>
+    /// The enqueued job goes to Hangfire storage and comes back in the gRpc process: once deserialized it must still
+    /// send the same push command through the mediator.
+    /// </summary>
+    [Fact]
+    public async Task Notify_EnqueuedJob_SurvivesHangfireStorage()
+    {
+        // Arrange
+        Expression<Action<IMediator>>? enqueued = null;
+        var mediator = new Mock<IMediator>();
+
+        jobService.Setup(x => x.Enqueue(It.IsAny<Expression<Action<IMediator>>>())).Callback<Expression<Action<IMediator>>>(x => enqueued = x).Returns("job");
+        GlobalConfiguration.Configuration.UseRecommendedSerializerSettings();
+
+        await BuildNotifyHandler().Handle(Notice(Tenant, Audience.ForUsers([Owner])), default);
+
+        var stored = InvocationData.SerializeJob(Job.FromExpression(enqueued!));
+
+        // Act
+        var job = new InvocationData(stored.Type, stored.Method, stored.ParameterTypes, stored.Arguments).DeserializeJob();
+
+        job.Method.Invoke(mediator.Object, [.. job.Args]);
+
+        // Assert
+        mediator.Verify(x => x.Send(It.Is<ICommand<Unit>>(c => c.Equals(new SendPushCommand(Id, Tenant))), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     // ── Envío ────────────────────────────────────────────────────────────────

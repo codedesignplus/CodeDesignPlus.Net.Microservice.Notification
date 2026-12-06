@@ -4,7 +4,7 @@ namespace CodeDesignPlus.Net.Microservice.Notification.Application.Notifications
 /// Da de baja un teléfono: deja de recibir avisos por push. Se usa al cerrar sesión.
 /// </summary>
 /// <param name="InstallationId">Identificador de la instalación del teléfono.</param>
-public record UnregisterDeviceCommand(Guid InstallationId) : IRequest;
+public record UnregisterDeviceCommand(Guid InstallationId) : ICommand;
 
 /// <summary>
 /// Validador de <see cref="UnregisterDeviceCommand"/>.

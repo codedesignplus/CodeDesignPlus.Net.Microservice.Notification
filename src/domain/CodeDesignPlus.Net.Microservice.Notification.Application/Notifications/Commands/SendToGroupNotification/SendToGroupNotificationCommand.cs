@@ -8,7 +8,7 @@ public record SendToGroupNotificationCommand(
     string JsonPayload,
     Guid Tenant,
     Guid SentBy
-) : IRequest<bool>;
+) : ICommand<bool>;
 
 public class SendToGroupValidator : AbstractValidator<SendToGroupNotificationCommand>
 {

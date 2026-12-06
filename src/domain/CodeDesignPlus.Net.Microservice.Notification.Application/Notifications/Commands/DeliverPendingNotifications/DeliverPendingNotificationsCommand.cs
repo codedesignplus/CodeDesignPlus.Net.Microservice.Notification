@@ -7,7 +7,7 @@ namespace CodeDesignPlus.Net.Microservice.Notification.Application.Notifications
 /// <param name="Tenant">La copropiedad de la conexion. Sin el, un usuario que pertenece a dos recibe al conectarse los pendientes de ambas.</param>
 /// <param name="UserId">ID of the user who connected</param>
 /// <param name="ConnectionId">SignalR connection ID</param>
-public record DeliverPendingNotificationsCommand(Guid Tenant, Guid UserId, string ConnectionId) : IRequest<DeliverPendingResult>;
+public record DeliverPendingNotificationsCommand(Guid Tenant, Guid UserId, string ConnectionId) : ICommand<DeliverPendingResult>;
 
 /// <summary>
 /// Lo que de verdad paso al reentregar.

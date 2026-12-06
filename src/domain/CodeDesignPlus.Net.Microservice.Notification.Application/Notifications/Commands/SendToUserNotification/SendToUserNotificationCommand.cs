@@ -1,7 +1,7 @@
 namespace CodeDesignPlus.Net.Microservice.Notification.Application.Notifications.Commands.SendToUserNotification;
 
 [DtoGenerator]
-public record SendToUserNotificationCommand(Guid Id, Guid UserId, string EventName, string JsonPayload, Guid Tenant, Guid SentBy) : IRequest<bool>;
+public record SendToUserNotificationCommand(Guid Id, Guid UserId, string EventName, string JsonPayload, Guid Tenant, Guid SentBy) : ICommand<bool>;
 
 public class Validator : AbstractValidator<SendToUserNotificationCommand>
 {

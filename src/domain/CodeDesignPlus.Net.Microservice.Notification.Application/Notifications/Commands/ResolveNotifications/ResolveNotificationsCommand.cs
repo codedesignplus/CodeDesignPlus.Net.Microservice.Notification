@@ -13,7 +13,7 @@ namespace CodeDesignPlus.Net.Microservice.Notification.Application.Notifications
 /// <param name="AggregateId">El recurso.</param>
 /// <param name="ResolvedBy">Quien hizo la tarea, o el usuario de sistema.</param>
 /// <param name="ResolvedAt">Cuando se hizo: los avisos de hechos posteriores son otra tarea y no se cierran.</param>
-public record ResolveNotificationsCommand(Guid Tenant, IReadOnlyList<string> Kinds, string Module, string AggregateId, Guid ResolvedBy, Instant ResolvedAt) : IRequest<long>;
+public record ResolveNotificationsCommand(Guid Tenant, IReadOnlyList<string> Kinds, string Module, string AggregateId, Guid ResolvedBy, Instant ResolvedAt) : ICommand<long>;
 
 /// <summary>Validador de <see cref="ResolveNotificationsCommand"/>.</summary>
 public class Validator : AbstractValidator<ResolveNotificationsCommand>

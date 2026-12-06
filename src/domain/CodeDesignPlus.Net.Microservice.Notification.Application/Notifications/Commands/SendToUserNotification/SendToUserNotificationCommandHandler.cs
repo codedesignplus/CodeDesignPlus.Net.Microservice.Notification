@@ -4,9 +4,9 @@ using CodeDesignPlus.Net.Microservice.Notification.Domain.Services;
 namespace CodeDesignPlus.Net.Microservice.Notification.Application.Notifications.Commands.SendToUserNotification;
 
 public class SendToUserNotificationCommandHandler(INotifierGateway notifier, INotificationsRepository repository) 
-    : IRequestHandler<SendToUserNotificationCommand, bool>
+    : ICommandHandler<SendToUserNotificationCommand, bool>
 {
-    public async Task<bool> Handle(SendToUserNotificationCommand request, CancellationToken cancellationToken)
+    public async ValueTask<bool> Handle(SendToUserNotificationCommand request, CancellationToken cancellationToken)
     {
         var aggregate = NotificationsAggregate.Create(request.Id, request.UserId, request.EventName, NotificationType.User, request.JsonPayload, request.Tenant, request.SentBy);
 

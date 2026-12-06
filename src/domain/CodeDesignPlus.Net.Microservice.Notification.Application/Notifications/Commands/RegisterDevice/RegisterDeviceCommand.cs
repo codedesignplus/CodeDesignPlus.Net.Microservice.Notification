@@ -14,7 +14,7 @@ namespace CodeDesignPlus.Net.Microservice.Notification.Application.Notifications
 /// <param name="Platform">Servicio de push del sistema operativo.</param>
 /// <param name="PushChannel">El token que el servicio de push le dio al teléfono.</param>
 /// <param name="Tenants">Los tenants de la persona en el teléfono.</param>
-public record RegisterDeviceCommand(Guid InstallationId, PushPlatform Platform, string PushChannel, List<Guid> Tenants) : IRequest;
+public record RegisterDeviceCommand(Guid InstallationId, PushPlatform Platform, string PushChannel, List<Guid> Tenants) : ICommand;
 
 /// <summary>
 /// Validador de <see cref="RegisterDeviceCommand"/>.

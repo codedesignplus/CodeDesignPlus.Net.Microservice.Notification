@@ -10,16 +10,16 @@ namespace CodeDesignPlus.Net.Microservice.Notification.Application.Notifications
 /// Un fallo del proveedor se registra y no se relanza. El aviso ya está en la bandeja, y un reintento de Hangfire
 /// volvería a mandar también los lotes que sí salieron: la persona vería el mismo aviso dos veces en el teléfono.
 /// </remarks>
-public class SendPushCommandHandler(IPushGateway pushGateway, INotificationsRepository repository, ILogger<SendPushCommandHandler> logger) : IRequestHandler<SendPushCommand>
+public class SendPushCommandHandler(IPushGateway pushGateway, INotificationsRepository repository, ILogger<SendPushCommandHandler> logger) : ICommandHandler<SendPushCommand>
 {
     /// <summary>
     /// Traduce la audiencia del aviso a expresiones de etiquetas y envía un lote por cada una.
     /// </summary>
-    public async Task Handle(SendPushCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Unit> Handle(SendPushCommand request, CancellationToken cancellationToken)
     {
         if (!pushGateway.IsEnabled)
         {
-            return;
+            return Unit.Value;
         }
 
         var notice = await repository.FindAsync<NotificationsAggregate>(request.NotificationId, request.Tenant, cancellationToken);
@@ -28,7 +28,7 @@ public class SendPushCommandHandler(IPushGateway pushGateway, INotificationsRepo
         {
             logger.LogWarning("Push skipped: notification {NotificationId} of tenant {Tenant} was not found or has no audience", request.NotificationId, request.Tenant);
 
-            return;
+            return Unit.Value;
         }
 
         // Entre el guardado y el job pudo cerrarse: la tarea ya se hizo y no hay nada que avisar (pendings/325).
@@ -36,7 +36,7 @@ public class SendPushCommandHandler(IPushGateway pushGateway, INotificationsRepo
         {
             logger.LogInformation("Push skipped: notification {NotificationId} was resolved before it was sent", request.NotificationId);
 
-            return;
+            return Unit.Value;
         }
 
         var message = new PushMessage(notice.Id, notice.Tenant, notice.Kind ?? string.Empty, notice.Title ?? string.Empty, notice.Body ?? string.Empty, notice.Resource?.Module, notice.Resource?.AggregateId);
@@ -54,5 +54,7 @@ public class SendPushCommandHandler(IPushGateway pushGateway, INotificationsRepo
                 logger.LogError(ex, "Push for notification {NotificationId} to {TagExpression} failed; the notice stays in the inbox", notice.Id, expression);
             }
         }
+
+        return Unit.Value;
     }
 }

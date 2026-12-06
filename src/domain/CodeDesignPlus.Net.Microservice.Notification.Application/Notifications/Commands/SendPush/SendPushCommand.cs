@@ -8,7 +8,7 @@ namespace CodeDesignPlus.Net.Microservice.Notification.Application.Notifications
 /// </remarks>
 /// <param name="NotificationId">El aviso.</param>
 /// <param name="Tenant">El tenant del aviso.</param>
-public record SendPushCommand(Guid NotificationId, Guid Tenant) : IRequest;
+public record SendPushCommand(Guid NotificationId, Guid Tenant) : ICommand;
 
 /// <summary>
 /// Validador de <see cref="SendPushCommand"/>.
