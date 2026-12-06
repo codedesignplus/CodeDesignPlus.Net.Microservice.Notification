@@ -1,9 +1,9 @@
 namespace CodeDesignPlus.Net.Microservice.Notification.Application.Notifications.Commands.MarkAsDelivered;
 
 public class MarkNotificationAsDeliveredCommandHandler(INotificationsRepository repository)
-    : IRequestHandler<MarkNotificationAsDeliveredCommand, Unit>
+    : ICommandHandler<MarkNotificationAsDeliveredCommand>
 {
-    public async Task<Unit> Handle(MarkNotificationAsDeliveredCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Unit> Handle(MarkNotificationAsDeliveredCommand request, CancellationToken cancellationToken)
     {
         var notification = await repository.FindAsync<NotificationsAggregate>(request.NotificationId, cancellationToken);
 

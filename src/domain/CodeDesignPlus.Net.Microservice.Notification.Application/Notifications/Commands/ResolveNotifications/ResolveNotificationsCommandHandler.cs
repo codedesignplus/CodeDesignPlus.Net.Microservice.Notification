@@ -1,8 +1,8 @@
-using System.Text.Json;
 using CodeDesignPlus.Net.Microservice.Notification.Domain.Constants;
 using CodeDesignPlus.Net.Microservice.Notification.Domain.Enums;
 using CodeDesignPlus.Net.Microservice.Notification.Domain.Services;
 using CodeDesignPlus.Net.Microservice.Notification.Domain.ValueObjects;
+using Newtonsoft.Json.Serialization;
 
 namespace CodeDesignPlus.Net.Microservice.Notification.Application.Notifications.Commands.ResolveNotifications;
 
@@ -21,14 +21,14 @@ namespace CodeDesignPlus.Net.Microservice.Notification.Application.Notifications
 /// </para>
 /// </remarks>
 public class ResolveNotificationsCommandHandler(INotificationsRepository repository, INotifierGateway notifier, ILogger<ResolveNotificationsCommandHandler> logger)
-    : IRequestHandler<ResolveNotificationsCommand, long>
+    : ICommandHandler<ResolveNotificationsCommand, long>
 {
     /// <summary>The payload travels in camelCase, like every payload the clients read from the hub.</summary>
-    private static readonly JsonSerializerOptions PayloadOptions = new(JsonSerializerDefaults.Web);
+    private static readonly Newtonsoft.Json.JsonSerializerSettings PayloadSettings = JsonSerializer.CreateSettings(settings => settings.ContractResolver = new CamelCasePropertyNamesContractResolver());
 
     /// <summary>Stores the resolutions, closes the open notices they cover and announces it to whoever had them.</summary>
     /// <returns>How many stored notices were closed.</returns>
-    public async Task<long> Handle(ResolveNotificationsCommand request, CancellationToken cancellationToken)
+    public async ValueTask<long> Handle(ResolveNotificationsCommand request, CancellationToken cancellationToken)
     {
         var kinds = request.Kinds.Select(x => x.Trim()).Where(x => x.Length > 0).Distinct(StringComparer.Ordinal).ToList();
 
@@ -94,7 +94,7 @@ public class ResolveNotificationsCommandHandler(INotificationsRepository reposit
         }
 
         string Payload(long count)
-            => System.Text.Json.JsonSerializer.Serialize(new NotificationResolvedPayload(request.Tenant, request.Module, request.AggregateId, kinds, count), PayloadOptions);
+            => JsonSerializer.Serialize(new NotificationResolvedPayload(request.Tenant, request.Module, request.AggregateId, kinds, count), PayloadSettings);
 
         foreach (var (userId, count) in users)
             await PushAsync(() => notifier.SendToUserAsync(userId, LiveEvents.NotificationResolved, Payload(count), cancellationToken), request);

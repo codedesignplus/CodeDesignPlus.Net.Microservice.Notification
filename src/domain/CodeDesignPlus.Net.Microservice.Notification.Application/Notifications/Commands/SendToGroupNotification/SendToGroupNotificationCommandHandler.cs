@@ -6,9 +6,9 @@ namespace CodeDesignPlus.Net.Microservice.Notification.Application.Notifications
 
 
 public class SendToGroupNotificationCommandHandler(INotifierGateway notifier, INotificationsRepository repository)
-    : IRequestHandler<SendToGroupNotificationCommand, bool>
+    : ICommandHandler<SendToGroupNotificationCommand, bool>
 {
-    public async Task<bool> Handle(SendToGroupNotificationCommand request, CancellationToken cancellationToken)
+    public async ValueTask<bool> Handle(SendToGroupNotificationCommand request, CancellationToken cancellationToken)
     {
         var aggregate = NotificationsAggregate.Create(request.Id, request.GroupName, request.EventName, NotificationType.Group, request.JsonPayload, request.Tenant, request.SentBy);
 

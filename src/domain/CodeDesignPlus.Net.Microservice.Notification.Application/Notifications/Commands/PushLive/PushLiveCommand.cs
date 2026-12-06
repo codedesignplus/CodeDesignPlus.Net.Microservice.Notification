@@ -13,7 +13,7 @@ namespace CodeDesignPlus.Net.Microservice.Notification.Application.Notifications
 /// <param name="GroupName">El grupo destinatario sin calificar; el handler le antepone el tenant.</param>
 /// <param name="EventName">El nombre que el frontend escucha.</param>
 /// <param name="JsonPayload">El contenido, ya serializado en camelCase por el SDK.</param>
-public record PushLiveCommand(Guid Tenant, Guid? UserId, string? GroupName, string EventName, string JsonPayload) : IRequest<bool>;
+public record PushLiveCommand(Guid Tenant, Guid? UserId, string? GroupName, string EventName, string JsonPayload) : ICommand<bool>;
 
 /// <summary>
 /// Validador de <see cref="PushLiveCommand"/>.

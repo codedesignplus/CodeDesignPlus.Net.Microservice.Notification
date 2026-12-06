@@ -7,4 +7,4 @@ namespace CodeDesignPlus.Net.Microservice.Notification.Application.Notifications
 /// It takes neither user nor tenant: both come from the <c>IUserContext</c>, as in the inbox itself. The filter offers only
 /// what the reader actually has, not every kind the platform knows (pendings/718).
 /// </remarks>
-public record GetInboxKindsQuery : IRequest<string[]>;
+public record GetInboxKindsQuery : IQuery<string[]>;

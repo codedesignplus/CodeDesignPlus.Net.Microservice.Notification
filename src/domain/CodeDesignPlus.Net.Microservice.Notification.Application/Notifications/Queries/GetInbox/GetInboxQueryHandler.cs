@@ -20,10 +20,10 @@ public class GetInboxQueryHandler(
     INotificationsRepository repository,
     INotificationReadRepository readRepository,
     IUserContext user,
-    IRoleDirectory roleDirectory) : IRequestHandler<GetInboxQuery, Pagination<NotificationDto>>
+    IRoleDirectory roleDirectory) : IQueryHandler<GetInboxQuery, Pagination<NotificationDto>>
 {
     /// <summary>Trae una pagina de la bandeja del lector.</summary>
-    public async Task<Pagination<NotificationDto>> Handle(GetInboxQuery request, CancellationToken cancellationToken)
+    public async ValueTask<Pagination<NotificationDto>> Handle(GetInboxQuery request, CancellationToken cancellationToken)
     {
         // Con "solo sin leer" los acuses se traen enteros y se descartan en la consulta. Filtrarlos
         // despues de paginar dejaria el total contando filas que el usuario no va a ver, y la tabla

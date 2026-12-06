@@ -1,6 +1,6 @@
 namespace CodeDesignPlus.Net.Microservice.Notification.Application.Notifications.Commands.MarkAsDelivered;
 
-public record MarkNotificationAsDeliveredCommand(Guid NotificationId, Guid UserId) : IRequest<Unit>;
+public record MarkNotificationAsDeliveredCommand(Guid NotificationId, Guid UserId) : ICommand;
 
 public class Validator : AbstractValidator<MarkNotificationAsDeliveredCommand>
 {

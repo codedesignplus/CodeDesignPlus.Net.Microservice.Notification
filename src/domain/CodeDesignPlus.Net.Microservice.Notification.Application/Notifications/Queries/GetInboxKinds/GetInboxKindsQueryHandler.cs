@@ -10,10 +10,10 @@ namespace CodeDesignPlus.Net.Microservice.Notification.Application.Notifications
 public class GetInboxKindsQueryHandler(
     INotificationsRepository repository,
     IUserContext user,
-    IRoleDirectory roleDirectory) : IRequestHandler<GetInboxKindsQuery, string[]>
+    IRoleDirectory roleDirectory) : IQueryHandler<GetInboxKindsQuery, string[]>
 {
     /// <summary>Returns the distinct kinds that reach the reader in the current tenant.</summary>
-    public async Task<string[]> Handle(GetInboxKindsQuery request, CancellationToken cancellationToken)
+    public async ValueTask<string[]> Handle(GetInboxKindsQuery request, CancellationToken cancellationToken)
     {
         var roles = await roleDirectory.GetRolesAsync(user.IdUser, user.Tenant, cancellationToken);
 

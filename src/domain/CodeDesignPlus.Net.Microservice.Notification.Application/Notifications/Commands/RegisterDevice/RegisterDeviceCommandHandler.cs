@@ -15,16 +15,16 @@ namespace CodeDesignPlus.Net.Microservice.Notification.Application.Notifications
 /// se registra (al iniciar sesión, al cambiar de tenant o al renovarse el token).
 /// </para>
 /// </remarks>
-public class RegisterDeviceCommandHandler(IPushGateway pushGateway, IRoleDirectory roleDirectory, IUserContext user, ILogger<RegisterDeviceCommandHandler> logger) : IRequestHandler<RegisterDeviceCommand>
+public class RegisterDeviceCommandHandler(IPushGateway pushGateway, IRoleDirectory roleDirectory, IUserContext user, ILogger<RegisterDeviceCommandHandler> logger) : ICommandHandler<RegisterDeviceCommand>
 {
     /// <summary>
     /// Calcula las etiquetas de la persona y crea o reemplaza la instalación.
     /// </summary>
-    public async Task Handle(RegisterDeviceCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Unit> Handle(RegisterDeviceCommand request, CancellationToken cancellationToken)
     {
         if (!pushGateway.IsEnabled)
         {
-            return;
+            return Unit.Value;
         }
 
         var rolesByTenant = new List<KeyValuePair<Guid, IReadOnlyCollection<string>>>();
@@ -53,5 +53,7 @@ public class RegisterDeviceCommandHandler(IPushGateway pushGateway, IRoleDirecto
         await pushGateway.UpsertInstallationAsync(new(request.InstallationId.ToString(), request.Platform, request.PushChannel, tagSet.Tags), cancellationToken);
 
         logger.LogInformation("Push installation {InstallationId} registered for user {UserId} with {TagCount} tags", request.InstallationId, user.IdUser, tagSet.Tags.Count);
+
+        return Unit.Value;
     }
 }

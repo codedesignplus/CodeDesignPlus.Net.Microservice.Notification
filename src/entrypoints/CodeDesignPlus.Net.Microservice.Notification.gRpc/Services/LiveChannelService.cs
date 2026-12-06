@@ -31,7 +31,7 @@ public class LiveChannelService(IMediator mediator) : LiveChannel.LiveChannelBas
         });
 
     /// <summary>
-    /// Lee el stream, manda cada mensaje por MediatR y escribe un acuse por cada uno.
+    /// Lee el stream, manda cada mensaje por el mediador y escribe un acuse por cada uno.
     /// </summary>
     /// <remarks>
     /// El <c>try</c> va dentro del bucle a proposito: un mensaje con un tenant mal formado no puede tumbar

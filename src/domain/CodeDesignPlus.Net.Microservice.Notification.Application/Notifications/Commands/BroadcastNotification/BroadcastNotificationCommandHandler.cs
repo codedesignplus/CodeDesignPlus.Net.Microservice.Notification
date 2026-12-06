@@ -3,9 +3,9 @@ using CodeDesignPlus.Net.Microservice.Notification.Domain.Services;
 
 namespace CodeDesignPlus.Net.Microservice.Notification.Application.Notifications.Commands.BroadcastNotification;
 
-public class BroadcastNotificationCommandHandler(INotifierGateway notifier, INotificationsRepository repository) : IRequestHandler<BroadcastNotificationCommand, bool>
+public class BroadcastNotificationCommandHandler(INotifierGateway notifier, INotificationsRepository repository) : ICommandHandler<BroadcastNotificationCommand, bool>
 {
-    public async Task<bool> Handle(BroadcastNotificationCommand request, CancellationToken cancellationToken)
+    public async ValueTask<bool> Handle(BroadcastNotificationCommand request, CancellationToken cancellationToken)
     {
         var aggregate = NotificationsAggregate.Create(request.Id, request.EventName, NotificationType.Broadcast, request.JsonPayload, request.Tenant, request.SentBy);
 

@@ -11,10 +11,10 @@ namespace CodeDesignPlus.Net.Microservice.Notification.Application.Notifications
 /// ni que guardar. Si el mensaje merece sobrevivir a que nadie estuviera mirando, no es un push: es un
 /// aviso, y va por <see cref="Notify.NotifyCommand"/>.
 /// </remarks>
-public class PushLiveCommandHandler(INotifierGateway notifier) : IRequestHandler<PushLiveCommand, bool>
+public class PushLiveCommandHandler(INotifierGateway notifier) : ICommandHandler<PushLiveCommand, bool>
 {
     /// <summary>Empuja el mensaje al destinatario indicado.</summary>
-    public async Task<bool> Handle(PushLiveCommand request, CancellationToken cancellationToken)
+    public async ValueTask<bool> Handle(PushLiveCommand request, CancellationToken cancellationToken)
     {
         try
         {
