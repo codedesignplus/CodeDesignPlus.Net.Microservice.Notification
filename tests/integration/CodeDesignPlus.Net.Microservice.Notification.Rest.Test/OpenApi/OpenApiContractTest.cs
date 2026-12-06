@@ -27,7 +27,19 @@ public class OpenApiContractTest : ServerBase<Program>, IClassFixture<Server<Pro
             x.Add("Security:ValidAudiences:0", Guid.NewGuid().ToString());
             x.Add("Security:ValidIssuer", "https://login.microsoftonline.com/00000000-0000-0000-0000-000000000000/v2.0");
         };
-        server.ConfigureServices = services => services.AddSingleton<IPubSub, NoBus>();
+        server.ConfigureServices = services =>
+        {
+            services.AddSingleton<IPubSub, NoBus>();
+
+            // The SignalR delivery lives in the gRPC entry point; Mediator still builds in Rest the handlers that use it.
+            services.AddSingleton(new Moq.Mock<CodeDesignPlus.Net.Microservice.Notification.Domain.Services.INotifierGateway>().Object);
+
+            // Same as above: registered only in the gRPC entry point.
+            services.AddScoped(_ => new Moq.Mock<CodeDesignPlus.Net.Microservice.Notification.Domain.Services.INotificationDeliveryService>().Object);
+
+            // Hangfire is registered only where the jobs run; Mediator still builds the handlers that enqueue them.
+            services.AddSingleton(new Moq.Mock<CodeDesignPlus.Net.Hangfire.Abstractions.IJobService>().Object);
+        };
     }
 
     private sealed class NoBus : IPubSub
