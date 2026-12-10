@@ -6,6 +6,8 @@ using Hangfire;
 using Hangfire.Common;
 using Hangfire.Storage;
 using Mediator;
+using NotifyValidator = CodeDesignPlus.Net.Microservice.Notification.Application.Notifications.Commands.Notify.Validator;
+using SendPushValidator = CodeDesignPlus.Net.Microservice.Notification.Application.Notifications.Commands.SendPush.Validator;
 
 namespace CodeDesignPlus.Net.Microservice.Notification.Application.Test.Notifications;
 
@@ -16,6 +18,7 @@ namespace CodeDesignPlus.Net.Microservice.Notification.Application.Test.Notifica
 public class PushTest
 {
     private const string Kind = "expenses.expense_approval_required";
+    private const string PlatformRole = "20000000-0000-0000-0000-000000000010";
 
     private static readonly Guid Id = Guid.Parse("aa000000-0000-4000-8000-000000000001");
     private static readonly Guid Tenant = Guid.Parse("bb000000-0000-4000-8000-000000000002");
@@ -69,16 +72,71 @@ public class PushTest
     }
 
     /// <summary>
-    /// Un aviso de plataforma no tiene tenant: se guarda, pero no va por push.
+    /// Un aviso de plataforma (sin tenant) a una persona se guarda y va por push (pendings/796).
     /// </summary>
     [Fact]
-    public async Task Notify_PlatformNoticeWithoutTenant_DoesNotEnqueue()
+    public async Task Notify_PlatformNoticeToUsers_EnqueuesThePushWithoutTenant()
     {
+        // Arrange
+        Expression<Action<IMediator>>? enqueued = null;
+
+        jobService.Setup(x => x.Enqueue(It.IsAny<Expression<Action<IMediator>>>())).Callback<Expression<Action<IMediator>>>(x => enqueued = x).Returns("job");
+
         // Act
         await BuildNotifyHandler().Handle(Notice(Guid.Empty, Audience.ForUsers([Owner])), default);
 
         // Assert
+        Assert.Equal(new SendPushCommand(Id, Guid.Empty), EnqueuedCommand(enqueued));
+    }
+
+    /// <summary>
+    /// Un aviso de plataforma a un rol de plataforma también va por push.
+    /// </summary>
+    [Fact]
+    public async Task Notify_PlatformNoticeToRoles_EnqueuesThePush()
+    {
+        // Act
+        await BuildNotifyHandler().Handle(Notice(Guid.Empty, Audience.ForRoles([PlatformRole])), default);
+
+        // Assert
+        jobService.Verify(x => x.Enqueue(It.IsAny<Expression<Action<IMediator>>>()), Times.Once);
+    }
+
+    /// <summary>
+    /// Sin tenant, un aviso a todo el tenant no tiene a quién llegar: no se encola un job que no enviaría nada.
+    /// </summary>
+    [Fact]
+    public async Task Notify_TenantAudienceWithoutTenant_DoesNotEnqueue()
+    {
+        // Act
+        await BuildNotifyHandler().Handle(Notice(Guid.Empty, Audience.ForTenant()), default);
+
+        // Assert
         jobService.VerifyNoOtherCalls();
+    }
+
+    /// <summary>
+    /// El validador acepta el aviso de plataforma a personas o a roles y rechaza el de todo el tenant sin tenant.
+    /// </summary>
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(2, true)]
+    [InlineData(3, false)]
+    public void Validate_PlatformNotice_AcceptsUsersAndRolesOnly(int kind, bool valid)
+    {
+        // Arrange
+        var audience = kind switch
+        {
+            1 => Audience.ForUsers([Owner]),
+            2 => Audience.ForRoles([PlatformRole]),
+            _ => Audience.ForTenant()
+        };
+
+        // Act
+        var result = new NotifyValidator().Validate(Notice(Guid.Empty, audience));
+
+        // Assert
+        Assert.Equal(valid, result.IsValid);
     }
 
     /// <summary>
@@ -241,6 +299,35 @@ public class PushTest
         pushGateway.Verify(x => x.SendAsync(It.IsAny<PushMessage>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
     }
 
+    /// <summary>
+    /// La push de un aviso de plataforma a un rol sale a la etiqueta del rol de plataforma (pendings/796).
+    /// </summary>
+    [Fact]
+    public async Task SendPush_PlatformRoleNotice_SendsToThePlatformRoleTag()
+    {
+        // Arrange
+        StoreNotice(Audience.ForRoles([PlatformRole]), Guid.Empty);
+
+        // Act
+        await BuildSendHandler().Handle(new SendPushCommand(Id, Guid.Empty), default);
+
+        // Assert
+        pushGateway.Verify(x => x.SendAsync(It.Is<PushMessage>(m => m.Tenant == Guid.Empty), $"p:r:{PlatformRole}", It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    /// <summary>
+    /// El job de un aviso de plataforma lleva el tenant vacío y el validador lo deja pasar.
+    /// </summary>
+    [Fact]
+    public void Validate_SendPushWithoutTenant_IsValid()
+    {
+        // Act
+        var result = new SendPushValidator().Validate(new SendPushCommand(Id, Guid.Empty));
+
+        // Assert
+        Assert.True(result.IsValid);
+    }
+
     [Fact]
     public async Task SendPush_PushDisabled_DoesNothing()
     {
@@ -256,13 +343,21 @@ public class PushTest
         repository.VerifyNoOtherCalls();
     }
 
-    private NotificationsAggregate StoreNotice(Audience audience)
+    private NotificationsAggregate StoreNotice(Audience audience, Guid? tenant = null)
     {
-        var notice = NotificationsAggregate.CreateNotice(Id, audience, Kind, "Aviso", "Texto", null, null, Tenant, Approver, Requested);
+        var noticeTenant = tenant ?? Tenant;
+        var notice = NotificationsAggregate.CreateNotice(Id, audience, Kind, "Aviso", "Texto", null, null, noticeTenant, Approver, Requested);
 
-        repository.Setup(x => x.FindAsync<NotificationsAggregate>(Id, Tenant, It.IsAny<CancellationToken>())).ReturnsAsync(notice);
+        repository.Setup(x => x.FindAsync<NotificationsAggregate>(Id, noticeTenant, It.IsAny<CancellationToken>())).ReturnsAsync(notice);
 
         return notice;
+    }
+
+    private static SendPushCommand EnqueuedCommand(Expression<Action<IMediator>>? enqueued)
+    {
+        var call = (MethodCallExpression)enqueued!.Body;
+
+        return (SendPushCommand)Expression.Lambda(call.Arguments[0]).Compile().DynamicInvoke()!;
     }
 
     private NotifyCommandHandler BuildNotifyHandler() => new(notifier.Object, repository.Object, pushGateway.Object, jobService.Object, NullLogger<NotifyCommandHandler>.Instance);

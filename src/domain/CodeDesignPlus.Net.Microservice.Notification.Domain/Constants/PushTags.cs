@@ -7,13 +7,15 @@ namespace CodeDesignPlus.Net.Microservice.Notification.Domain.Constants;
 /// Las etiquetas con las que el proveedor de push reparte los avisos, y cómo una audiencia se vuelve expresión.
 /// </summary>
 /// <remarks>
-/// Hay tres formas, una por cada <see cref="AudienceKind"/>:
+/// Hay cuatro formas:
 /// <list type="bullet">
-/// <item><c>u:{userId}</c>: el teléfono de una persona.</item>
+/// <item><c>u:{userId}</c>: el teléfono de una persona, con tenant o sin él.</item>
 /// <item><c>t:{tenant}</c>: cualquier persona con algún rol en ese tenant.</item>
 /// <item><c>t:{tenant}:r:{roleId}</c>: quien tiene ese rol en ese tenant.</item>
+/// <item><c>p:r:{roleId}</c>: quien tiene ese rol de plataforma, el que no cuelga de ningún tenant (pendings/796).</item>
 /// </list>
-/// Un rol se etiqueta siempre junto a su tenant: el mismo rol en otro tenant es otra audiencia.
+/// Un rol de tenant se etiqueta siempre junto a su tenant: el mismo rol en otro tenant es otra audiencia. Un aviso sin
+/// tenant es de plataforma, y su rol se busca entre los de plataforma.
 /// </remarks>
 public static class PushTags
 {
@@ -70,6 +72,16 @@ public static class PushTags
     public static string ForTenantRole(Guid tenant, string role) => $"t:{tenant}:r:{(Guid.TryParse(role, out var id) ? id.ToString() : role)}";
 
     /// <summary>
+    /// La etiqueta de quien tiene un rol de plataforma.
+    /// </summary>
+    /// <remarks>
+    /// Se normaliza igual que <see cref="ForTenantRole"/>, para que el registro y el envío den la misma etiqueta.
+    /// </remarks>
+    /// <param name="role">El rol de plataforma, tal como lo guarda la audiencia y lo devuelve el directorio de roles.</param>
+    /// <returns>La etiqueta <c>p:r:{role}</c>.</returns>
+    public static string ForPlatformRole(string role) => $"p:r:{(Guid.TryParse(role, out var id) ? id.ToString() : role)}";
+
+    /// <summary>
     /// Si el proveedor acepta la etiqueta: largo y caracteres permitidos.
     /// </summary>
     /// <param name="tag">La etiqueta.</param>
@@ -80,19 +92,25 @@ public static class PushTags
     /// Arma las etiquetas de una instalación respetando el tope del proveedor.
     /// </summary>
     /// <remarks>
-    /// El orden es la prioridad: primero la persona, después el tenant de la petición y luego los demás, en el orden
-    /// en que llegan. Un tenant entra entero (su etiqueta y la de todos sus roles) o no entra: con medio tenant
+    /// El orden es la prioridad: primero la persona, después sus roles de plataforma, luego el tenant de la petición y
+    /// por último los demás, en el orden en que llegan. Los roles de plataforma van antes que los tenants porque son
+    /// pocos y porque sin ellos quien opera la plataforma no recibe nada fuera de un tenant. Un tenant entra entero (su etiqueta y la de todos sus roles) o no entra: con medio tenant
     /// llegarían unos avisos de rol y otros no, y nadie sabría por qué. Un tenant sin ningún rol válido no aporta
     /// etiquetas.
     /// </remarks>
     /// <param name="userId">La persona dueña del teléfono.</param>
-    /// <param name="currentTenant">El tenant de la petición, que va primero.</param>
+    /// <param name="currentTenant">El tenant de la petición, que va primero entre los tenants.</param>
+    /// <param name="platformRoles">Los roles de plataforma de la persona.</param>
     /// <param name="rolesByTenant">Los roles de la persona en cada tenant.</param>
     /// <returns>Las etiquetas y los tenants que no cupieron.</returns>
-    public static PushTagSet Compose(Guid userId, Guid currentTenant, IEnumerable<KeyValuePair<Guid, IReadOnlyCollection<string>>> rolesByTenant)
+    public static PushTagSet Compose(Guid userId, Guid currentTenant, IEnumerable<string> platformRoles, IEnumerable<KeyValuePair<Guid, IReadOnlyCollection<string>>> rolesByTenant)
     {
         var tags = new List<string> { ForUser(userId) };
         var dropped = new List<Guid>();
+
+        // Caben siempre: un rol de plataforma es una etiqueta y una persona tiene muy pocos. Aun así se respeta el tope,
+        // porque el proveedor rechazaría la instalación entera.
+        tags.AddRange(platformRoles.Select(ForPlatformRole).Where(IsValid).Distinct().Take(MaxTagsPerInstallation - tags.Count));
 
         var ordered = rolesByTenant
             .Select((entry, index) => (entry, index))
@@ -132,21 +150,24 @@ public static class PushTags
     /// <remarks>
     /// Usuarios y roles se unen con <c>||</c> en lotes de <see cref="MaxTagsPerExpression"/>; cada lote es un envío.
     /// Un valor que no da una etiqueta válida se descarta: un rol mal escrito no puede tumbar el envío al resto.
+    /// <para>
+    /// Sin tenant el aviso es de plataforma (pendings/796): las personas van a su <c>u:</c> y los roles a su <c>p:r:</c>.
+    /// Uno a todo el tenant sin tenant no tiene a quién llegar.
+    /// </para>
     /// </remarks>
     /// <param name="audience">La audiencia del aviso.</param>
-    /// <param name="tenant">El tenant del aviso. Sin tenant no hay a quién enviar.</param>
+    /// <param name="tenant">El tenant del aviso; vacío en un aviso de plataforma.</param>
     /// <returns>Una expresión por envío; vacío si no hay a quién enviar.</returns>
     public static IReadOnlyList<string> ExpressionsFor(Audience audience, Guid tenant)
     {
-        if (tenant == Guid.Empty)
-        {
-            return [];
-        }
+        var isPlatform = tenant == Guid.Empty;
 
         IEnumerable<string> tags = audience.Kind switch
         {
             AudienceKind.User => audience.Values.Select(value => Guid.TryParse(value, out var userId) ? ForUser(userId) : string.Empty),
+            AudienceKind.Role when isPlatform => audience.Values.Select(ForPlatformRole),
             AudienceKind.Role => audience.Values.Select(role => ForTenantRole(tenant, role)),
+            _ when isPlatform => [],
             _ => [ForTenant(tenant)]
         };
 

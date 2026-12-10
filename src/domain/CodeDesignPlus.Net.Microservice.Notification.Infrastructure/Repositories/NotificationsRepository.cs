@@ -48,6 +48,9 @@ public class NotificationsRepository(IServiceProvider serviceProvider, IOptions<
     /// Es <c>static</c> y publico para que el contador de la campana use exactamente este filtro y no
     /// una copia que envejezca por su cuenta.
     /// </para>
+    /// <para>
+    /// Sin tenant (quien opera la plataforma) solo quedan las dos primeras: no hay copropiedad entera a la que llegar.
+    /// </para>
     /// </remarks>
     public static FilterDefinition<NotificationsAggregate> BuildAudienceFilter(Guid tenant, Guid userId, string[] roles)
     {
@@ -61,12 +64,17 @@ public class NotificationsRepository(IServiceProvider serviceProvider, IOptions<
             builder.Eq(x => x.Audience!.Kind, AudienceKind.Role),
             builder.AnyIn(x => x.Audience!.Values, roles ?? []));
 
-        var paraTodos = builder.Eq(x => x.Audience!.Kind, AudienceKind.Tenant);
+        // Fuera de todo tenant la bandeja es la de plataforma: solo lo dirigido a la persona o a sus roles de plataforma
+        // (pendings/796). Un aviso a "todo el tenant" sin tenant le llegaria a cualquiera que entre sin tenant; el validador
+        // de Notify ya no lo deja guardar, y aqui tampoco se lee.
+        var ramas = tenant == Guid.Empty
+            ? new[] { paraMi, paraMisRoles }
+            : new[] { paraMi, paraMisRoles, builder.Eq(x => x.Audience!.Kind, AudienceKind.Tenant) };
 
         return builder.And(
             builder.Eq(x => x.Tenant, tenant),
             builder.Ne(x => x.Audience, null),
-            builder.Or(paraMi, paraMisRoles, paraTodos));
+            builder.Or(ramas));
     }
 
     /// <summary>

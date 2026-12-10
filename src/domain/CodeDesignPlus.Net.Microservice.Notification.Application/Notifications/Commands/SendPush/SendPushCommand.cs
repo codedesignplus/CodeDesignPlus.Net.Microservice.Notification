@@ -7,7 +7,7 @@ namespace CodeDesignPlus.Net.Microservice.Notification.Application.Notifications
 /// Solo lleva identificadores: el aviso se vuelve a leer al ejecutar, así el job no serializa la audiencia ni el texto.
 /// </remarks>
 /// <param name="NotificationId">El aviso.</param>
-/// <param name="Tenant">El tenant del aviso.</param>
+/// <param name="Tenant">El tenant del aviso; vacío en un aviso de plataforma (pendings/796).</param>
 public record SendPushCommand(Guid NotificationId, Guid Tenant) : ICommand;
 
 /// <summary>
@@ -21,6 +21,5 @@ public class Validator : AbstractValidator<SendPushCommand>
     public Validator()
     {
         RuleFor(x => x.NotificationId).NotEmpty();
-        RuleFor(x => x.Tenant).NotEmpty();
     }
 }

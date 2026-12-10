@@ -11,6 +11,11 @@ namespace CodeDesignPlus.Net.Microservice.Notification.Application.Notifications
 /// del token, que no sabe de tenants. Un tenant donde la persona no tiene ningún rol se descarta: así nadie se suscribe
 /// a los avisos de un tenant ajeno con solo poner su identificador en la lista.
 /// <para>
+/// Los roles de plataforma (los que no cuelgan de ningún tenant, como el de quien opera la plataforma) se piden al mismo
+/// directorio sin tenant: fuera de todo tenant los roles efectivos son solo los de plataforma. Van como <c>p:r:</c> y
+/// hacen que el teléfono reciba los avisos de plataforma aunque no tenga ningún tenant (pendings/796).
+/// </para>
+/// <para>
 /// Las etiquetas quedan como estaban al registrar. Si un rol cambia, se ponen al día la siguiente vez que el teléfono
 /// se registra (al iniciar sesión, al cambiar de tenant o al renovarse el token).
 /// </para>
@@ -26,6 +31,8 @@ public class RegisterDeviceCommandHandler(IPushGateway pushGateway, IRoleDirecto
         {
             return Unit.Value;
         }
+
+        var platformRoles = await roleDirectory.GetRolesAsync(user.IdUser, Guid.Empty, cancellationToken);
 
         var rolesByTenant = new List<KeyValuePair<Guid, IReadOnlyCollection<string>>>();
 
@@ -43,7 +50,7 @@ public class RegisterDeviceCommandHandler(IPushGateway pushGateway, IRoleDirecto
             rolesByTenant.Add(new(tenant, roles));
         }
 
-        var tagSet = PushTags.Compose(user.IdUser, user.Tenant, rolesByTenant);
+        var tagSet = PushTags.Compose(user.IdUser, user.Tenant, platformRoles, rolesByTenant);
 
         if (tagSet.DroppedTenants.Count > 0)
         {

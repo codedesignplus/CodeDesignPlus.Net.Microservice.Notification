@@ -119,8 +119,11 @@ public class MainHubTest
             Times.Once);
     }
 
+    /// <summary>
+    /// Sin tenant y sin roles de plataforma, la conexión no entra a ningún grupo.
+    /// </summary>
     [Fact]
-    public async Task OnConnectedAsync_NoTenant_DoesNotAskForRoles()
+    public async Task OnConnectedAsync_NoTenantAndNoPlatformRoles_JoinsNoGroup()
     {
         // Arrange
         userContext.SetupGet(x => x.Tenant).Returns(Guid.Empty);
@@ -129,8 +132,46 @@ public class MainHubTest
         await BuildHub().OnConnectedAsync();
 
         // Assert
-        roleDirectory.Verify(x => x.GetRolesAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
         groups.Verify(x => x.AddToGroupAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    /// <summary>
+    /// Quien opera la plataforma se conecta sin tenant y entra al grupo de su rol de plataforma, el mismo al que se emite
+    /// un aviso de plataforma dirigido a ese rol (pendings/796).
+    /// </summary>
+    [Fact]
+    public async Task OnConnectedAsync_NoTenantWithPlatformRole_JoinsTheGroupAPlatformNoticeIsEmittedTo()
+    {
+        // Arrange
+        userContext.SetupGet(x => x.Tenant).Returns(Guid.Empty);
+        roleDirectory
+            .Setup(x => x.GetRolesAsync(User, Guid.Empty, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([FirstRole.ToString()]);
+
+        var joined = new List<string>();
+        groups
+            .Setup(x => x.AddToGroupAsync(ConnectionId, It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Callback<string, string, CancellationToken>((_, group, _) => joined.Add(group))
+            .Returns(Task.CompletedTask);
+
+        var emitted = new List<string>();
+        var notifier = new Mock<INotifierGateway>();
+        notifier
+            .Setup(x => x.SendToGroupAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Callback<string, string, string, CancellationToken>((group, _, _, _) => emitted.Add(group))
+            .Returns(Task.CompletedTask);
+
+        var emitter = new NotifyCommandHandler(notifier.Object, Mock.Of<INotificationsRepository>(), Mock.Of<IPushGateway>(), Mock.Of<IJobService>(), NullLogger<NotifyCommandHandler>.Instance);
+        var notice = new NotifyCommand(
+            Guid.NewGuid(), Guid.Empty, DomainAudience.ForRoles([FirstRole.ToString().ToUpperInvariant()]), "sample.kind", "Title", "Body",
+            null, "{}", Guid.Empty, Instant.FromUtc(2026, 12, 10, 15, 0));
+
+        // Act
+        await BuildHub().OnConnectedAsync();
+        await emitter.Handle(notice, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(joined, emitted);
     }
 
     [Theory]

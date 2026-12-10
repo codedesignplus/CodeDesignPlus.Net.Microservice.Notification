@@ -24,9 +24,11 @@ public class MainHub(IUserContext context, IJobService jobService, IRedisFactory
             logger.LogInformation("Adding connection {ConnectionId} to tenant group {TenantGroup}", Context.ConnectionId, context.Tenant);
 
             await Groups.AddToGroupAsync(Context.ConnectionId, $"{GroupConstants.TenantGroupPrefix}:{context.Tenant}");
-
-            await JoinRoleGroupsAsync();
         }
+
+        // Sin tenant también: fuera de todo tenant el directorio devuelve solo los roles de plataforma, y así lo dirigido
+        // a un rol de plataforma llega en vivo a quien lo tiene (pendings/796). Quien no tiene ninguno no entra a nada.
+        await JoinRoleGroupsAsync();
 
         if (context.IdUser != Guid.Empty && await ShouldReplayAsync())
         {
@@ -77,7 +79,8 @@ public class MainHub(IUserContext context, IJobService jobService, IRedisFactory
     }
 
     /// <summary>
-    /// Une la conexion al grupo de cada rol que la persona tiene en el tenant.
+    /// Une la conexion al grupo de cada rol que la persona tiene en el tenant, o a los de sus roles de plataforma si la
+    /// conexion no trae tenant.
     /// </summary>
     /// <remarks>
     /// Lo dirigido a un rol se emite a <c>Tenant:{tenant}:Role:{role}</c>, y nadie estaba en ese grupo: el aviso

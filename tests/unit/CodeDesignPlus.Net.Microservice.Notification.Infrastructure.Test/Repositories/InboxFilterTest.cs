@@ -79,6 +79,34 @@ public class InboxFilterTest
         Assert.Equal(3, RamasDelOr(Render(Tenant, Yo, MisRoles)).Count);
     }
 
+    /// <summary>
+    /// Sin tenant la bandeja es la de plataforma: lo dirigido a la persona o a sus roles de plataforma, nunca un aviso
+    /// "a todo el tenant" (pendings/796).
+    /// </summary>
+    [Fact]
+    public void BuildAudienceFilter_NoTenant_HasOnlyUserAndRoleBranches()
+    {
+        // Act
+        var rendered = Render(Guid.Empty, Yo, ["20000000-0000-0000-0000-000000000010"]);
+
+        // Assert
+        Assert.Equal([(int)AudienceKind.User, (int)AudienceKind.Role], RamasDelOr(rendered).Select(x => x.AsBsonDocument["Audience.Kind"].AsInt32));
+    }
+
+    /// <summary>
+    /// Sin tenant el filtro sigue fijando el tenant vacío al primer nivel: un aviso de una copropiedad no entra a la
+    /// bandeja de plataforma.
+    /// </summary>
+    [Fact]
+    public void BuildAudienceFilter_NoTenant_PinsTheEmptyTenant()
+    {
+        // Act
+        var rendered = Render(Guid.Empty, Yo, MisRoles);
+
+        // Assert
+        Assert.Equal(new BsonBinaryData(Guid.Empty, GuidRepresentation.Standard), rendered["Tenant"]);
+    }
+
     [Fact]
     public void ANoticeAddressedToMeMatchesMyUserId()
     {

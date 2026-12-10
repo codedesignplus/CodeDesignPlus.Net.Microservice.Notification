@@ -20,7 +20,8 @@ namespace CodeDesignPlus.Net.Microservice.Notification.Application.Notifications
 /// <para>
 /// La push al teléfono va por un job de Hangfire que se encola después de guardar (pendings/776): el stream gRPC no
 /// espera al proveedor de push, y si la push falla el aviso ya está en la bandeja. No van por push los avisos que nacen
-/// cerrados, las reentregas ni los de plataforma (sin tenant).
+/// cerrados ni las reentregas. Los de plataforma (sin tenant) sí van desde pendings/796: a la persona o al rol de
+/// plataforma, nunca a un tenant.
 /// </para>
 /// </remarks>
 public class NotifyCommandHandler(INotifierGateway notifier, INotificationsRepository repository, IPushGateway pushGateway, IJobService jobService, ILogger<NotifyCommandHandler> logger)
@@ -96,14 +97,15 @@ public class NotifyCommandHandler(INotifierGateway notifier, INotificationsRepos
     }
 
     /// <summary>
-    /// Encola la push del aviso si va a algún tenant y la push está encendida.
+    /// Encola la push del aviso si la push está encendida y la audiencia da alguna etiqueta.
     /// </summary>
     /// <remarks>
-    /// Un fallo al encolar no se propaga: el aviso ya está guardado y el emisor no tiene por qué reintentarlo.
+    /// Un fallo al encolar no se propaga: el aviso ya está guardado y el emisor no tiene por qué reintentarlo. Una
+    /// audiencia sin ninguna etiqueta válida no encola: el job no tendría a quién enviar.
     /// </remarks>
     private void EnqueuePush(NotifyCommand request)
     {
-        if (request.Tenant == Guid.Empty || !pushGateway.IsEnabled)
+        if (!pushGateway.IsEnabled || PushTags.ExpressionsFor(request.Audience, request.Tenant).Count == 0)
         {
             return;
         }

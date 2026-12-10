@@ -13,6 +13,7 @@ public class DeviceTest
 {
     private const string AdministrationRole = "20000000-0000-0000-0000-000000000001";
     private const string ResidentRole = "20000000-0000-0000-0000-000000000005";
+    private const string PlatformRole = "20000000-0000-0000-0000-000000000010";
 
     private static readonly Guid InstallationId = Guid.Parse("ff000000-0000-4000-8000-000000000001");
     private static readonly Guid Tenant = Guid.Parse("bb000000-0000-4000-8000-000000000002");
@@ -39,6 +40,7 @@ public class DeviceTest
         roleDirectory.Setup(x => x.GetRolesAsync(User, Tenant, It.IsAny<CancellationToken>())).ReturnsAsync([AdministrationRole]);
         roleDirectory.Setup(x => x.GetRolesAsync(User, OtherTenant, It.IsAny<CancellationToken>())).ReturnsAsync([ResidentRole]);
         roleDirectory.Setup(x => x.GetRolesAsync(User, ForeignTenant, It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        roleDirectory.Setup(x => x.GetRolesAsync(User, Guid.Empty, It.IsAny<CancellationToken>())).ReturnsAsync([]);
     }
 
     [Fact]
@@ -62,6 +64,56 @@ public class DeviceTest
 
         // Assert
         Assert.DoesNotContain(registered!.Tags, x => x.Contains(ForeignTenant.ToString()));
+    }
+
+    /// <summary>
+    /// Quien opera la plataforma registra el teléfono sin ningún tenant y queda con su persona y su rol de plataforma,
+    /// calculados en el servidor (pendings/796).
+    /// </summary>
+    [Fact]
+    public async Task RegisterDevice_NoTenantWithPlatformRole_TagsUserAndPlatformRole()
+    {
+        // Arrange
+        user.SetupGet(x => x.Tenant).Returns(Guid.Empty);
+        roleDirectory.Setup(x => x.GetRolesAsync(User, Guid.Empty, It.IsAny<CancellationToken>())).ReturnsAsync([PlatformRole]);
+
+        // Act
+        await BuildRegisterHandler().Handle(Register(), default);
+
+        // Assert
+        Assert.Equal([$"u:{User}", $"p:r:{PlatformRole}"], registered!.Tags);
+    }
+
+    /// <summary>
+    /// Con tenants, el rol de plataforma se suma a las etiquetas de cada tenant sin quitarles nada.
+    /// </summary>
+    [Fact]
+    public async Task RegisterDevice_TenantAndPlatformRole_KeepsTheTenantTags()
+    {
+        // Arrange
+        roleDirectory.Setup(x => x.GetRolesAsync(User, Guid.Empty, It.IsAny<CancellationToken>())).ReturnsAsync([PlatformRole]);
+
+        // Act
+        await BuildRegisterHandler().Handle(Register(Tenant), default);
+
+        // Assert
+        Assert.Equal([$"u:{User}", $"p:r:{PlatformRole}", $"t:{Tenant}", $"t:{Tenant}:r:{AdministrationRole}"], registered!.Tags);
+    }
+
+    /// <summary>
+    /// Sin roles de plataforma ni tenants, el teléfono solo recibe lo dirigido a la persona.
+    /// </summary>
+    [Fact]
+    public async Task RegisterDevice_NoTenantNoPlatformRole_TagsOnlyTheUser()
+    {
+        // Arrange
+        user.SetupGet(x => x.Tenant).Returns(Guid.Empty);
+
+        // Act
+        await BuildRegisterHandler().Handle(Register(), default);
+
+        // Assert
+        Assert.Equal([$"u:{User}"], registered!.Tags);
     }
 
     [Fact]
