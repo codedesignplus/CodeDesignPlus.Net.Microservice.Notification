@@ -2,6 +2,7 @@ using CodeDesignPlus.Net.Microservice.Notification.Domain.Services;
 using CodeDesignPlus.Net.Microservice.Notification.Infrastructure.Options;
 using CodeDesignPlus.Net.Microservice.Notification.Infrastructure.Services;
 using Microsoft.Azure.NotificationHubs;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace CodeDesignPlus.Net.Microservice.Notification.Infrastructure.Extensions;
 
@@ -35,6 +36,8 @@ public static class ServiceCollectionExtensions
 
         services.AddSingleton<IValidateOptions<PushNotificationsOptions>, PushNotificationsOptionsValidator>();
 
+        services.AddOperatorContext(configuration);
+
         var options = section.Get<PushNotificationsOptions>() ?? new PushNotificationsOptions();
 
         if (!options.Enable)
@@ -52,6 +55,35 @@ public static class ServiceCollectionExtensions
         });
 
         services.AddSingleton<IPushGateway, NotificationHubsPushGateway>();
+
+        return services;
+    }
+
+    /// <summary>
+    /// Registra <see cref="IOperatorContext"/> y las opciones de la sección <c>OperatorAuthentication</c>.
+    /// </summary>
+    /// <remarks>
+    /// Se registra en todos los entrypoints, aunque solo el REST acepte el token de operación, porque los manejadores
+    /// que lo usan se construyen en todos. Sin la sección, o apagada, nunca hay operador. Encendida, las opciones se
+    /// validan al arrancar.
+    /// </remarks>
+    /// <param name="services">La colección de servicios.</param>
+    /// <param name="configuration">La configuración de la aplicación.</param>
+    /// <returns>La misma colección, para encadenar.</returns>
+    public static IServiceCollection AddOperatorContext(this IServiceCollection services, IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        services
+            .AddOptions<OperatorAuthenticationOptions>()
+            .Bind(configuration.GetSection(OperatorAuthenticationOptions.Section))
+            .ValidateOnStart();
+
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<OperatorAuthenticationOptions>, OperatorAuthenticationOptionsValidator>());
+
+        services.AddHttpContextAccessor();
+        services.TryAddScoped<IOperatorContext, OperatorContext>();
 
         return services;
     }

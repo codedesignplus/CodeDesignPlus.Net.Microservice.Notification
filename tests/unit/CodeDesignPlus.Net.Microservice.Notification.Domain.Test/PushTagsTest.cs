@@ -200,4 +200,71 @@ public class PushTagsTest
     }
 
     private static KeyValuePair<Guid, IReadOnlyCollection<string>> Roles(Guid tenant, params string[] roles) => new(tenant, roles);
+
+    /// <summary>
+    /// Un rol con el prefijo de operación en un aviso sin tenant va a su audiencia de operación, no a un rol de
+    /// plataforma (pendings/796).
+    /// </summary>
+    [Fact]
+    public void ExpressionsFor_PlatformNoticeToOperatorRole_TargetsTheOperatorTag()
+    {
+        // Act
+        var expressions = PushTags.ExpressionsFor(Audience.ForRoles(["op:HelpDesk"]), Guid.Empty);
+
+        // Assert
+        Assert.Equal("op:HelpDesk", Assert.Single(expressions));
+    }
+
+    [Fact]
+    public void ExpressionsFor_PlatformNoticeToOperatorAndPlatformRoles_TargetsBoth()
+    {
+        // Act
+        var expressions = PushTags.ExpressionsFor(Audience.ForRoles(["op:HelpDesk", PlatformRole]), Guid.Empty);
+
+        // Assert
+        Assert.Equal($"op:HelpDesk || p:r:{PlatformRole}", Assert.Single(expressions));
+    }
+
+    /// <summary>
+    /// Una audiencia de operación no pertenece a ningún tenant: con tenant no se vuelve etiqueta.
+    /// </summary>
+    [Fact]
+    public void ExpressionsFor_TenantNoticeToOperatorRole_ReturnsNothing()
+    {
+        // Act
+        var expressions = PushTags.ExpressionsFor(Audience.ForRoles(["op:HelpDesk"]), Tenant);
+
+        // Assert
+        Assert.Empty(expressions);
+    }
+
+    [Fact]
+    public void ExpressionsFor_BareOperatorPrefix_IsTreatedAsPlatformRole()
+    {
+        // Act
+        var expressions = PushTags.ExpressionsFor(Audience.ForRoles(["op:"]), Guid.Empty);
+
+        // Assert
+        Assert.Equal("p:r:op:", Assert.Single(expressions));
+    }
+
+    [Fact]
+    public void ComposeOperator_Roles_TagsUserAndOperatorRolesOnly()
+    {
+        // Act
+        var tagSet = PushTags.ComposeOperator(User, ["HelpDesk", "HelpDesk", "Billing"]);
+
+        // Assert
+        Assert.Equal([$"u:{User}", "op:HelpDesk", "op:Billing"], tagSet.Tags);
+    }
+
+    [Fact]
+    public void ComposeOperator_RoleWithInvalidCharacters_IsSkipped()
+    {
+        // Act
+        var tagSet = PushTags.ComposeOperator(User, ["Help Desk"]);
+
+        // Assert
+        Assert.Equal([$"u:{User}"], tagSet.Tags);
+    }
 }

@@ -120,12 +120,17 @@ public class NotificationController(IMediator mediator) : ControllerBase
     /// The phone receives the push notifications of the caller in each tenant of the list where the caller has a role;
     /// the other tenants are left out. Sending the same phone again replaces its registration, so call it after signing
     /// in, after switching tenants and whenever the push service renews the token of the phone.
+    /// <para>
+    /// It also accepts the operator token, when the service is configured for one: the phone is registered with no tenant,
+    /// for the caller and for the application roles of the token the service admits, and the list of tenants is ignored.
+    /// </para>
     /// </remarks>
     /// <param name="installationId">The identifier the phone generates once and keeps (a UUID).</param>
     /// <param name="data">The push service, the token of the phone and the caller's tenants.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The phone was registered.</returns>
     [HttpPut("devices/{installationId:guid}")]
+    [AllowOperators]
     [Description("Registrar mi teléfono para recibir notificaciones")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> RegisterDevice(Guid installationId, [FromBody] RegisterDeviceDto data, CancellationToken cancellationToken)
@@ -139,12 +144,13 @@ public class NotificationController(IMediator mediator) : ControllerBase
     /// Unregisters the caller's phone from push notifications
     /// </summary>
     /// <remarks>
-    /// The phone stops receiving push notifications. Call it when the person signs out.
+    /// The phone stops receiving push notifications. Call it when the person signs out. It also accepts the operator token.
     /// </remarks>
     /// <param name="installationId">The identifier of the phone, the one used to register it.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The phone was unregistered.</returns>
     [HttpDelete("devices/{installationId:guid}")]
+    [AllowOperators]
     [Description("Dar de baja mi teléfono para las notificaciones")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> UnregisterDevice(Guid installationId, CancellationToken cancellationToken)

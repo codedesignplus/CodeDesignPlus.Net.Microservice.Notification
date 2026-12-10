@@ -12,4 +12,7 @@ public class Errors: IErrorCodes
 
     /// <summary>Un aviso en vivo se dirige a un usuario o a un grupo: no a los dos, ni a ninguno.</summary>
     public static readonly Error PushTargetIsAmbiguous = new("202");
+
+    /// <summary>Un teléfono de operación sin persona quedaría con la etiqueta de nadie (pendings/796).</summary>
+    public static readonly Error OperatorWithoutIdentifier = new("204");
 }

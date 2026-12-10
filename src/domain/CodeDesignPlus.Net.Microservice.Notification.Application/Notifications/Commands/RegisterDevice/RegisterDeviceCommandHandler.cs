@@ -16,11 +16,16 @@ namespace CodeDesignPlus.Net.Microservice.Notification.Application.Notifications
 /// hacen que el teléfono reciba los avisos de plataforma aunque no tenga ningún tenant (pendings/796).
 /// </para>
 /// <para>
+/// Con el token de operación (<see cref="IOperatorContext"/>, pendings/796) no hay tenants ni roles del directorio: el
+/// teléfono lleva <c>u:</c> con el identificador de la persona en ese proveedor y un <c>op:</c> por cada rol de
+/// aplicación admitido. Los tenants de la petición se ignoran.
+/// </para>
+/// <para>
 /// Las etiquetas quedan como estaban al registrar. Si un rol cambia, se ponen al día la siguiente vez que el teléfono
 /// se registra (al iniciar sesión, al cambiar de tenant o al renovarse el token).
 /// </para>
 /// </remarks>
-public class RegisterDeviceCommandHandler(IPushGateway pushGateway, IRoleDirectory roleDirectory, IUserContext user, ILogger<RegisterDeviceCommandHandler> logger) : ICommandHandler<RegisterDeviceCommand>
+public class RegisterDeviceCommandHandler(IPushGateway pushGateway, IRoleDirectory roleDirectory, IUserContext user, IOperatorContext operatorContext, ILogger<RegisterDeviceCommandHandler> logger) : ICommandHandler<RegisterDeviceCommand>
 {
     /// <summary>
     /// Calcula las etiquetas de la persona y crea o reemplaza la instalación.
@@ -30,6 +35,11 @@ public class RegisterDeviceCommandHandler(IPushGateway pushGateway, IRoleDirecto
         if (!pushGateway.IsEnabled)
         {
             return Unit.Value;
+        }
+
+        if (operatorContext.IsOperator)
+        {
+            return await RegisterOperatorAsync(request, cancellationToken);
         }
 
         var platformRoles = await roleDirectory.GetRolesAsync(user.IdUser, Guid.Empty, cancellationToken);
@@ -60,6 +70,28 @@ public class RegisterDeviceCommandHandler(IPushGateway pushGateway, IRoleDirecto
         await pushGateway.UpsertInstallationAsync(new(request.InstallationId.ToString(), request.Platform, request.PushChannel, tagSet.Tags), cancellationToken);
 
         logger.LogInformation("Push installation {InstallationId} registered for user {UserId} with {TagCount} tags", request.InstallationId, user.IdUser, tagSet.Tags.Count);
+
+        return Unit.Value;
+    }
+
+    /// <summary>
+    /// Registra el teléfono de quien entró con el token de operación.
+    /// </summary>
+    /// <remarks>
+    /// La autorización ya exige el identificador y algún rol admitido; se comprueba otra vez porque una instalación sin
+    /// persona quedaría con la etiqueta <c>u:</c> de nadie.
+    /// </remarks>
+    private async ValueTask<Unit> RegisterOperatorAsync(RegisterDeviceCommand request, CancellationToken cancellationToken)
+    {
+        var userId = operatorContext.UserId;
+
+        ApplicationGuard.GuidIsEmpty(userId, Errors.OperatorWithoutIdentifier);
+
+        var tagSet = PushTags.ComposeOperator(userId, operatorContext.Roles);
+
+        await pushGateway.UpsertInstallationAsync(new(request.InstallationId.ToString(), request.Platform, request.PushChannel, tagSet.Tags), cancellationToken);
+
+        logger.LogInformation("Push installation {InstallationId} registered for operator {UserId} with {TagCount} tags", request.InstallationId, userId, tagSet.Tags.Count);
 
         return Unit.Value;
     }

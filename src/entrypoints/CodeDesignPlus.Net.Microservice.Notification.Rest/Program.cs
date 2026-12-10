@@ -47,6 +47,10 @@ builder.Services.AddMediator(options =>
 builder.Services.AddMediatorPipelines();
 builder.Services.AddSecurity(builder.Configuration);
 
+// El token de operación (OperatorAuthentication, pendings/796) solo para registrar y dar de baja el teléfono. Va después
+// de AddSecurity porque reemplaza el esquema por defecto que pone el SDK.
+builder.Services.AddOperatorAuthentication(builder.Configuration);
+
 // La bandeja resuelve los roles del lector contra su copropiedad con IRoleDirectory, y el ultimo recurso
 // de ese directorio -preguntarle a ms-users- vive en los clientes gRPC. Sin esta linea el directorio se
 // queda sin ninguna fuente y devuelve vacio, que deniega: la bandeja sale en blanco para todo el mundo y

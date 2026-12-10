@@ -24,6 +24,7 @@ public class DeviceTest
     private readonly Mock<IPushGateway> pushGateway = new();
     private readonly Mock<IRoleDirectory> roleDirectory = new();
     private readonly Mock<IUserContext> user = new();
+    private readonly Mock<IOperatorContext> operatorContext = new();
     private PushInstallation? registered;
 
     public DeviceTest()
@@ -199,7 +200,58 @@ public class DeviceTest
         Assert.Equal(PushPlatform.FcmV1, dto!.Platform);
     }
 
-    private RegisterDeviceCommandHandler BuildRegisterHandler() => new(pushGateway.Object, roleDirectory.Object, user.Object, NullLogger<RegisterDeviceCommandHandler>.Instance);
+    /// <summary>
+    /// Con el token de operación el teléfono queda con la persona de ese proveedor y sus audiencias de operación, sin
+    /// tenants aunque la petición los traiga y sin preguntarle nada al directorio de roles de la plataforma (pendings/796).
+    /// </summary>
+    [Fact]
+    public async Task RegisterDevice_OperatorToken_TagsOperatorAndItsRoles()
+    {
+        // Arrange
+        var operatorId = Guid.Parse("dd000000-0000-4000-8000-000000000005");
+
+        operatorContext.SetupGet(x => x.IsOperator).Returns(true);
+        operatorContext.SetupGet(x => x.UserId).Returns(operatorId);
+        operatorContext.SetupGet(x => x.Roles).Returns(["HelpDesk"]);
+
+        // Act
+        await BuildRegisterHandler().Handle(Register(Tenant), default);
+
+        // Assert
+        Assert.Equal([$"u:{operatorId}", "op:HelpDesk"], registered!.Tags);
+    }
+
+    [Fact]
+    public async Task RegisterDevice_OperatorToken_DoesNotAskThePlatformRoles()
+    {
+        // Arrange
+        operatorContext.SetupGet(x => x.IsOperator).Returns(true);
+        operatorContext.SetupGet(x => x.UserId).Returns(Guid.NewGuid());
+        operatorContext.SetupGet(x => x.Roles).Returns(["HelpDesk"]);
+
+        // Act
+        await BuildRegisterHandler().Handle(Register(Tenant), default);
+
+        // Assert
+        roleDirectory.Verify(x => x.GetRolesAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task RegisterDevice_OperatorWithoutIdentifier_Throws()
+    {
+        // Arrange
+        operatorContext.SetupGet(x => x.IsOperator).Returns(true);
+        operatorContext.SetupGet(x => x.UserId).Returns(Guid.Empty);
+        operatorContext.SetupGet(x => x.Roles).Returns(["HelpDesk"]);
+
+        // Act
+        var exception = await Assert.ThrowsAsync<CodeDesignPlus.Net.Exceptions.CodeDesignPlusException>(async () => await BuildRegisterHandler().Handle(Register(), default));
+
+        // Assert
+        Assert.Equal(CodeDesignPlus.Net.Microservice.Notification.Application.Errors.OperatorWithoutIdentifier.Code, exception.Code);
+    }
+
+    private RegisterDeviceCommandHandler BuildRegisterHandler() => new(pushGateway.Object, roleDirectory.Object, user.Object, operatorContext.Object, NullLogger<RegisterDeviceCommandHandler>.Instance);
 
     private UnregisterDeviceCommandHandler BuildUnregisterHandler() => new(pushGateway.Object, user.Object, NullLogger<UnregisterDeviceCommandHandler>.Instance);
 
