@@ -34,9 +34,6 @@ public class OpenApiContractTest : ServerBase<Program>, IClassFixture<Server<Pro
             // The SignalR delivery lives in the gRPC entry point; Mediator still builds in Rest the handlers that use it.
             services.AddSingleton(new Moq.Mock<CodeDesignPlus.Net.Microservice.Notification.Domain.Services.INotifierGateway>().Object);
 
-            // Same as above: registered only in the gRPC entry point.
-            services.AddScoped(_ => new Moq.Mock<CodeDesignPlus.Net.Microservice.Notification.Domain.Services.INotificationDeliveryService>().Object);
-
             // Hangfire is registered only where the jobs run; Mediator still builds the handlers that enqueue them.
             services.AddSingleton(new Moq.Mock<CodeDesignPlus.Net.Hangfire.Abstractions.IJobService>().Object);
         };

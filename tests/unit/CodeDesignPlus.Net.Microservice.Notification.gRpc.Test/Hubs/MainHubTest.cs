@@ -5,7 +5,6 @@ using CodeDesignPlus.Net.Microservice.Notification.Domain.Repositories;
 using CodeDesignPlus.Net.Microservice.Notification.Domain.Services;
 using DomainAudience = CodeDesignPlus.Net.Microservice.Notification.Domain.ValueObjects.Audience;
 using CodeDesignPlus.Net.Microservice.Notification.gRpc.Hubs;
-using CodeDesignPlus.Net.Redis.Abstractions;
 using CodeDesignPlus.Net.Security.Abstractions;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging;
@@ -232,8 +231,7 @@ public class MainHubTest
         groups.Verify(x => x.AddToGroupAsync(ConnectionId, group, It.IsAny<CancellationToken>()), times);
 
     /// <summary>
-    /// El hub con su conexión y sus grupos simulados. Redis y Hangfire van sin configurar: la reentrega de pendientes
-    /// no es lo que se prueba aquí y el hub ya tolera que Redis no responda.
+    /// El hub con su conexión y sus grupos simulados.
     /// </summary>
     private MainHub BuildHub()
     {
@@ -241,7 +239,7 @@ public class MainHubTest
         connection.SetupGet(x => x.ConnectionId).Returns(ConnectionId);
         connection.SetupGet(x => x.ConnectionAborted).Returns(CancellationToken.None);
 
-        return new MainHub(userContext.Object, Mock.Of<IJobService>(), Mock.Of<IRedisFactory>(), roleDirectory.Object, logger.Object)
+        return new MainHub(userContext.Object, roleDirectory.Object, logger.Object)
         {
             Context = connection.Object,
             Groups = groups.Object

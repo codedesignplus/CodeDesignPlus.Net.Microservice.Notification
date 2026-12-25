@@ -1,5 +1,4 @@
-﻿global using CodeDesignPlus.Microservice.Api.Dtos;
-global using CodeDesignPlus.Net.Logger.Extensions;
+﻿global using CodeDesignPlus.Net.Logger.Extensions;
 global using CodeDesignPlus.Net.Mongo.Extensions;
 global using CodeDesignPlus.Net.Observability.Extensions;
 global using CodeDesignPlus.Net.RabbitMQ.Extensions;

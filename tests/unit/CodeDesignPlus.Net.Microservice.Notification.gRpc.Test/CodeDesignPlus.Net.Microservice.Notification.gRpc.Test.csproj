@@ -31,7 +31,6 @@
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
-    <Folder Include="Core/Mapster/" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\src\entrypoints\CodeDesignPlus.Net.Microservice.Notification.gRpc\CodeDesignPlus.Net.Microservice.Notification.gRpc.csproj" />

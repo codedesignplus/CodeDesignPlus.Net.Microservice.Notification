@@ -1,26 +1,9 @@
-using CodeDesignPlus.Net.Microservice.Notification.Domain.Enums;
 using CodeDesignPlus.Net.Microservice.Notification.Domain.ValueObjects;
 
 namespace CodeDesignPlus.Net.Microservice.Notification.Domain;
 
 public class NotificationsAggregate(Guid id) : AggregateRootBase(id)
 {
-    /// <summary>
-    /// User identifier to whom the notification is targeted
-    /// </summary>
-    public Guid? UserId { get; private set; }
-    /// <summary>
-    /// Type of notification: User, Group, or Broadcast
-    /// </summary>
-    public NotificationType Type { get; private set; }
-    /// <summary>
-    /// Name of the group to which the notification is targeted
-    /// </summary>
-    public string? GroupName { get; private set; }
-    /// <summary>
-    /// Name of the event that triggered this notification (e.g., "OrderPaymentCompleted", "UserConfigured")
-    /// </summary>
-    public string? EventName { get; private set; }
     /// <summary>
     /// Preview or snippet of the notification payload, useful if the full payload is large.
     /// </summary>
@@ -38,15 +21,11 @@ public class NotificationsAggregate(Guid id) : AggregateRootBase(id)
     /// </summary>
     public string? FailureReason { get; private set; }
     /// <summary>
-    /// Timestamp when the notification was delivered to the client
-    /// </summary>
-    public Instant? DeliveredAt { get; private set; }
-    /// <summary>
     /// 
     /// </summary>
     public Guid Tenant { get; private set; }
 
-    /// <summary>A quien va dirigido. Nulo en las notificaciones del canal efimero.</summary>
+    /// <summary>A quien va dirigido.</summary>
     public Audience? Audience { get; private set; }
 
     /// <summary>Clave estable del tipo de aviso, ej. <c>invoice.issued</c>.</summary>
@@ -75,40 +54,6 @@ public class NotificationsAggregate(Guid id) : AggregateRootBase(id)
 
     /// <summary>Quien hizo la tarea, o el usuario de sistema.</summary>
     public Guid? ResolvedBy { get; private set; }
-
-    public static NotificationsAggregate Create(Guid id, string eventName, NotificationType type, string? payloadPreview, Guid tenant, Guid createdBy)
-    {
-        var aggregate = new NotificationsAggregate(id)
-        {
-            EventName = eventName,
-            Type = type,
-            PayloadPreview = payloadPreview,
-            SentAt = SystemClock.Instance.GetCurrentInstant(),
-            CreatedAt = SystemClock.Instance.GetCurrentInstant(),
-            CreatedBy = createdBy,
-            Tenant = tenant
-        };
-
-        return aggregate;
-    }
-
-    public static NotificationsAggregate Create(Guid id, Guid? userId, string eventName, NotificationType type, string? payloadPreview, Guid tenant, Guid createdBy)
-    {
-        var aggregate = Create(id, eventName, type, payloadPreview, tenant, createdBy);
-
-        aggregate.UserId = userId;
-
-        return aggregate;
-    }
-
-    public static NotificationsAggregate Create(Guid id, string groupName, string eventName, NotificationType type, string? payloadPreview, Guid tenant, Guid createdBy)
-    {
-        var aggregate = Create(id, eventName, type, payloadPreview, tenant, createdBy);
-
-        aggregate.GroupName = groupName;
-
-        return aggregate;
-    }
 
     /// <summary>
     /// Crea un aviso durable: lo que entra a la bandeja y sobrevive al reinicio del navegador.
@@ -173,14 +118,5 @@ public class NotificationsAggregate(Guid id) : AggregateRootBase(id)
         FailureReason = reason;
         UpdatedAt = SystemClock.Instance.GetCurrentInstant();
         UpdatedBy = updateBy;
-    }
-
-    public void MarkAsDelivered(Instant deliveredAt, Guid updateBy)
-    {
-        DomainGuard.IsNotNull(DeliveredAt, Errors.NotificationAlreadyDelivered);
-
-        DeliveredAt = deliveredAt;
-        UpdatedBy = updateBy;
-        UpdatedAt = SystemClock.Instance.GetCurrentInstant();
     }
 }

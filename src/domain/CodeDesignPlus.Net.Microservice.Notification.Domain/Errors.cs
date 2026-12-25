@@ -5,7 +5,6 @@ namespace CodeDesignPlus.Net.Microservice.Notification.Domain;
 public class Errors: IErrorCodes
 {
     public static readonly Error UnknownError = new("100");
-    public static readonly Error NotificationAlreadyDelivered = new("102");
     public static readonly Error NotificationNotFound = new("101");
 
     /// <summary>Sin kind la bandeja no sabe que texto ni que icono pintar.</summary>

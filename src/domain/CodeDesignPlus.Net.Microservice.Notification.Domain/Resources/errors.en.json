@@ -3,7 +3,6 @@
   "errors": {
     "100": "UnknownError",
     "101": "The notification was not found.",
-    "102": "The notification was already delivered.",
     "103": "The notification kind is required.",
     "104": "The notification title is required.",
     "105": "The notification id is required.",

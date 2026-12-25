@@ -17,38 +17,39 @@ For a new developer: this is the "loudspeaker" of the platform. Backend services
 | Term             | Definition                                                                                                                        |
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | Notification     | A message sent to one or more connected clients in real-time. Contains an event name and a JSON payload.                          |
-| NotificationType | The delivery scope: User (single recipient), Group (named group), Broadcast (all connected clients of a tenant).                  |
-| UserId           | The identifier of the target user for User-type notifications.                                                                     |
-| GroupName        | The name of the target group for Group-type notifications (e.g., "unit-305", "admin-panel").                                       |
-| PayloadPreview   | A truncated preview of the notification payload stored for audit purposes when the full payload is large.                          |
+| Audience         | Who the notice is for: a user, a role or a whole tenant.                                                                           |
+| Kind             | The stable type of the notice (e.g., "invoice.issued").                                                                            |
+| PayloadPreview   | The notice payload, as JSON, that the client uses to render it.                                                                    |
 | SentAt           | The timestamp when the notification was dispatched to the hub.                                                                     |
-| WasSuccess       | Whether the notification was successfully delivered to at least one connected client.                                              |
-| FailureReason    | The error description if delivery failed (e.g., no connected clients, hub error).                                                  |
+| WasSuccess       | Whether the live push did not throw. It does not mean that anyone received it.                                                     |
+| FailureReason    | The error description if the live push threw (e.g., hub error).                                                                    |
 | SignalR Hub      | The WebSocket endpoint that clients connect to for receiving real-time notifications.                                              |
 | Redis Backplane  | A Redis pub/sub channel that synchronizes notification delivery across multiple service instances for horizontal scaling.           |
 | gRPC Streaming   | The interface through which backend microservices push notifications to this service.                                               |
 | Event Name       | A dotted identifier for the notification type (e.g., "invoice.issued", "booking.confirmed", "payment.received").                   |
-| BroadcastAsync   | The gRPC method that sends a notification to all connected clients of a tenant.                                                    |
-| SendToUserAsync  | The gRPC method that sends a notification to a specific connected user.                                                            |
-| SendToGroupAsync | The gRPC method that sends a notification to all members of a named group.                                                         |
+| Inbox            | The gRPC service for notices that are stored.                                                                                      |
+| LiveChannel      | The gRPC service for messages that only matter to whoever is connected.                                                            |
 | Connection       | A WebSocket session between a client and the SignalR hub, identified by a connection ID.                                           |
 
 ## Domain Model
 
-The Notification domain has a single aggregate used primarily for audit logging. The `NotificationsAggregate` records each notification attempt with its type, target, outcome, and timing. The actual real-time delivery is handled by the SignalR infrastructure rather than domain logic.
+The main aggregate is `NotificationsAggregate`, the durable notice of the inbox: who it is for, its kind, the resource it leads to and whether the task it asked for is already done. The actual real-time delivery is handled by the SignalR infrastructure rather than domain logic.
 
 ```mermaid
 classDiagram
     class NotificationsAggregate {
         +Guid Id
-        +Guid UserId
-        +NotificationType Type
-        +string GroupName
+        +Audience Audience
+        +string Kind
+        +string Title
+        +string Body
+        +ResourceRef Resource
         +string PayloadPreview
         +Instant SentAt
         +bool WasSuccess
         +string FailureReason
-        +Create()
+        +CreateNotice()
+        +Resolve()
         +MarkAsSent()
         +MarkAsFailed()
     }
@@ -58,17 +59,18 @@ classDiagram
 
 ### NotificationsAggregate
 
-Records each notification delivery attempt for audit and debugging.
+The durable notice shown in the inbox. Live messages are not stored.
 
 | Field          | Type             | Description                                              |
 | -------------- | ---------------- | -------------------------------------------------------- |
 | Id             | Guid             | Unique identifier of the notification record             |
-| UserId         | Guid?            | Target user (for User-type notifications)                |
-| Type           | NotificationType | Delivery scope: User, Group, or Broadcast                |
-| GroupName      | string?          | Target group name (for Group-type notifications)         |
-| PayloadPreview | string?          | Truncated payload for audit purposes                     |
+| Audience       | Audience         | A user, a role or a whole tenant                         |
+| Kind           | string           | Stable type of the notice                                |
+| Title / Body   | string           | Fallback text when the client does not know the kind     |
+| Resource       | ResourceRef?     | Module and aggregate the notice leads to                 |
+| PayloadPreview | string?          | The notice payload, as JSON                              |
 | SentAt         | Instant          | Timestamp when the notification was dispatched           |
-| WasSuccess     | bool             | Whether delivery succeeded                               |
+| WasSuccess     | bool             | Whether the live push did not throw                      |
 | FailureReason  | string?          | Error description if delivery failed                     |
 | Tenant         | Guid             | Tenant that owns this notification                       |
 | CreatedBy      | Guid             | Service or user that initiated the notification          |
@@ -76,11 +78,11 @@ Records each notification delivery attempt for audit and debugging.
 
 ### Enumerations Reference
 
-**NotificationType:** User, Group, Broadcast
+**AudienceKind:** User, Role, Tenant
 
 ## Integration Architecture
 
-Notification receives messages from all microservices via gRPC and delivers them to connected clients via SignalR. The Redis backplane ensures messages reach clients regardless of which service instance they are connected to.
+Notification receives notices and live messages from all microservices via gRPC and delivers them to connected clients via SignalR. The Redis backplane ensures messages reach clients regardless of which service instance they are connected to.
 
 ```mermaid
 sequenceDiagram
@@ -90,8 +92,8 @@ sequenceDiagram
     participant Redis as Redis Backplane
     participant Client as Frontend (SignalR)
 
-    Inv->>Notif: gRPC BroadcastAsync (invoice.issued)
-    Park->>Notif: gRPC SendToUserAsync (booking.confirmed)
+    Inv->>Notif: gRPC Inbox.Notify (invoice.issued)
+    Park->>Notif: gRPC LiveChannel.PushToUser (live message)
     Notif->>Redis: Publish to backplane
     Redis->>Notif: Distribute to all instances
     Notif->>Client: SignalR push (WebSocket)
@@ -103,22 +105,28 @@ sequenceDiagram
 
 | Endpoint     | Description                                    |
 | ------------ | ---------------------------------------------- |
-| `/hub`       | WebSocket connection endpoint for clients      |
+| `/hubs/notifications` | WebSocket connection endpoint for clients      |
 
 ### gRPC Services
 
 | Service             | Method           | Description                                       |
 | ------------------- | ---------------- | ------------------------------------------------- |
-| NotificationService | BroadcastAsync   | Send notification to all connected tenant clients |
-| NotificationService | SendToUserAsync  | Send notification to a specific user              |
-| NotificationService | SendToGroupAsync | Send notification to a named group                |
+| Inbox               | Notify           | Durable notice for users, roles or a whole tenant |
+| Inbox               | Resolve          | Close the notices of a task already done          |
+| LiveChannel         | PushToUser       | Live message to a user, not stored                |
+| LiveChannel         | PushToGroup      | Live message to a group, not stored               |
 
-### REST (Audit)
+### REST
 
 | Method | Path                    | Description                              | Auth    |
 | ------ | ----------------------- | ---------------------------------------- | ------- |
-| GET    | `/api/Notification`     | Paginated list of notification records   | Bearer  |
-| GET    | `/api/Notification/{id}`| Get a notification record by ID          | Bearer  |
+| GET    | `/api/Notification`     | The reader's inbox, paginated            | Bearer  |
+| GET    | `/api/Notification/kinds` | Kinds present in the inbox             | Bearer  |
+| GET    | `/api/Notification/unread-count` | Unread notices of the reader    | Bearer  |
+| POST   | `/api/Notification/{id}/read` | Mark a notice as read              | Bearer  |
+| POST   | `/api/Notification/read-all` | Mark every notice as read           | Bearer  |
+| PUT    | `/api/Notification/devices/{installationId}` | Register a phone for push | Bearer |
+| DELETE | `/api/Notification/devices/{installationId}` | Remove a phone      | Bearer  |
 
 ## Key Design Decisions
 
@@ -126,11 +134,11 @@ sequenceDiagram
 
 - **Redis backplane for scaling:** SignalR's Redis backplane ensures that notifications reach all connected clients regardless of which service instance handled the gRPC call, enabling horizontal scaling.
 
-- **Audit logging as domain aggregate:** Every notification attempt is persisted as a `NotificationsAggregate` record, enabling debugging of delivery issues and audit compliance.
+- **Two paths:** `Inbox` stores the notice so it survives a closed browser; `LiveChannel` stores nothing and only reaches whoever is connected.
 
 - **Event-name convention:** Notifications use dotted event names (e.g., "invoice.issued", "booking.confirmed") to allow clients to subscribe to specific categories.
 
-- **Fire-and-forget delivery:** Notifications are best-effort. If no client is connected, the notification is recorded as sent but may not be received. Persistent notification history is the responsibility of each client application.
+- **No redelivery on connection:** a notice nobody was looking at stays in the inbox, and clients re-read it over REST. `WasSuccess` means the live push did not throw, not that it arrived.
 
 - **Tenant-scoped delivery:** Broadcast notifications only reach clients connected under the same tenant, ensuring tenant isolation at the real-time layer.
 

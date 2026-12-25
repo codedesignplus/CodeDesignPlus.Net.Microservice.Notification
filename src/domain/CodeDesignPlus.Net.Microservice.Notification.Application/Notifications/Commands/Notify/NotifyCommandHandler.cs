@@ -14,8 +14,8 @@ namespace CodeDesignPlus.Net.Microservice.Notification.Application.Notifications
 /// aviso se perderia justo cuando mas falta hace, que es cuando el destinatario no esta mirando.
 /// <para>
 /// Y ojo con lo que significa "empujado": <c>Clients.User(id)</c> sin conexiones es un no-op que no lanza,
-/// asi que <c>WasSuccess</c> quiere decir "no exploto", no "llego". Quien lo lea despues debe mirar
-/// <c>DeliveredAt</c>.
+/// asi que <c>WasSuccess</c> quiere decir "no exploto", no "llego". Quien no estaba conectado
+/// lo encuentra en la bandeja al entrar.
 /// </para>
 /// <para>
 /// La push al teléfono va por un job de Hangfire que se encola después de guardar (pendings/776): el stream gRPC no

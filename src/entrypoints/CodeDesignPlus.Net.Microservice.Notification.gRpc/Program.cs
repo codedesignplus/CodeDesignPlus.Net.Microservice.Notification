@@ -62,7 +62,6 @@ builder.Services.AddHealthChecksServices();
 
 builder.Services.AddSingleton<INotifierGateway, SignalRNotifierAdapter<MainHub>>();
 builder.Services.AddSingleton<IUserIdProvider, UserIdProvider>();
-builder.Services.AddScoped<INotificationDeliveryService, SignalRNotificationDeliveryService>();
 
 // La push al teléfono: el job de Hangfire que encola NotifyCommandHandler la envía desde aquí (pendings/776).
 builder.Services.AddPushNotifications(builder.Configuration);
@@ -96,9 +95,6 @@ app.UseHangfireDashboard<Program>(app.Configuration);
 
 app.UseAuth();
 
-// El Notifier viejo sigue vivo hasta que los 60 puntos de llamada de los 13 micros migren: no pueden
-// cambiar de contrato a la vez, y quitarlo antes deja ciego a todo el que aun no se haya desplegado.
-app.MapGrpcService<NotificationsService>();
 app.MapGrpcService<LiveChannelService>();
 app.MapGrpcService<InboxService>();
 app.MapHub<MainHub>("/hubs/notifications");
