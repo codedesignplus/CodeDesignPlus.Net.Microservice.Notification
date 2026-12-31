@@ -15,10 +15,12 @@ public static class OperatorAuthenticationExtensions
     /// marked with <see cref="AllowOperatorsAttribute"/>.
     /// </summary>
     /// <remarks>
-    /// Call it after <c>AddSecurity</c>: it replaces the default scheme the SDK sets. The selector reads the issuer of the
-    /// bearer without validating it, only to choose; the chosen scheme validates everything. A token whose issuer is not
-    /// one of <see cref="OperatorAuthenticationOptions.ValidIssuers"/>, and a request without token, go to the platform
-    /// scheme exactly as before. With the section missing or disabled nothing is registered.
+    /// Call it after <c>AddSecurity</c>: it replaces the default scheme the SDK sets. The selector reads the issuer
+    /// and the audience of the bearer without validating it, only to choose; the chosen scheme validates everything. Both
+    /// must be configured for the operator (<see cref="OperatorAuthenticationOptions.ValidIssuers"/> and
+    /// <see cref="OperatorAuthenticationOptions.ValidAudiences"/>): the two tokens may come from the same issuer, and then
+    /// only the audience tells them apart. Any other token, and a request without one, go to the platform scheme exactly
+    /// as before. With the section missing or disabled nothing is registered.
     /// </remarks>
     /// <param name="services">The service collection.</param>
     /// <param name="configuration">The application configuration.</param>
@@ -60,7 +62,7 @@ public static class OperatorAuthenticationExtensions
 
                 configure?.Invoke(x);
             })
-            .AddPolicyScheme(SelectorScheme, SelectorScheme, x => x.ForwardDefaultSelector = context => SelectScheme(context, options.ValidIssuers));
+            .AddPolicyScheme(SelectorScheme, SelectorScheme, x => x.ForwardDefaultSelector = context => SelectScheme(context, options.ValidIssuers, options.ValidAudiences));
 
         services.Configure<AuthenticationOptions>(x => x.DefaultScheme = SelectorScheme);
 
@@ -75,12 +77,13 @@ public static class OperatorAuthenticationExtensions
     }
 
     /// <summary>
-    /// Chooses the scheme for the bearer of the request by its issuer.
+    /// Chooses the scheme for the bearer of the request by its issuer and its audience.
     /// </summary>
     /// <param name="context">The HTTP context of the request.</param>
     /// <param name="operatorIssuers">The issuers of the operator token.</param>
-    /// <returns>The operator scheme for one of those issuers; the platform scheme otherwise.</returns>
-    internal static string SelectScheme(HttpContext context, IReadOnlyCollection<string> operatorIssuers)
+    /// <param name="operatorAudiences">The audiences of the operator token.</param>
+    /// <returns>The operator scheme for one of those issuers with one of those audiences; the platform scheme otherwise.</returns>
+    internal static string SelectScheme(HttpContext context, IReadOnlyCollection<string> operatorIssuers, IReadOnlyCollection<string> operatorAudiences)
     {
         var header = context.Request.Headers.Authorization.ToString();
 
@@ -89,19 +92,20 @@ public static class OperatorAuthenticationExtensions
             return JwtBearerDefaults.AuthenticationScheme;
         }
 
-        var token = header["Bearer ".Length..].Trim();
+        var bearer = header["Bearer ".Length..].Trim();
         var handler = new JsonWebTokenHandler();
 
-        if (!handler.CanReadToken(token))
+        if (!handler.CanReadToken(bearer))
         {
             return JwtBearerDefaults.AuthenticationScheme;
         }
 
         try
         {
-            var issuer = handler.ReadJsonWebToken(token).Issuer;
+            var token = handler.ReadJsonWebToken(bearer);
+            var isOperator = operatorIssuers.Contains(token.Issuer, StringComparer.Ordinal) && token.Audiences.Any(audience => operatorAudiences.Contains(audience, StringComparer.Ordinal));
 
-            return operatorIssuers.Contains(issuer, StringComparer.Ordinal) ? OperatorAuthenticationOptions.Scheme : JwtBearerDefaults.AuthenticationScheme;
+            return isOperator ? OperatorAuthenticationOptions.Scheme : JwtBearerDefaults.AuthenticationScheme;
         }
         catch (ArgumentException)
         {

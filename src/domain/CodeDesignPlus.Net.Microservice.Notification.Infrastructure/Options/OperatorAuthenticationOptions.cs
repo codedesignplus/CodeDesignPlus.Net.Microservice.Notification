@@ -39,12 +39,13 @@ public class OperatorAuthenticationOptions : IValidatableObject
     public string? Authority { get; set; }
 
     /// <summary>
-    /// Los emisores aceptados. También deciden qué tokens se validan con este esquema y no con el de la plataforma.
+    /// Los emisores aceptados. Junto con <see cref="ValidAudiences"/> deciden qué tokens se validan con este esquema y
+    /// no con el de la plataforma: puede ser el mismo emisor de la plataforma si la audiencia es otra.
     /// </summary>
     public List<string> ValidIssuers { get; set; } = [];
 
     /// <summary>
-    /// Las audiencias aceptadas.
+    /// Las audiencias aceptadas. Ninguna puede ser también una audiencia de la plataforma.
     /// </summary>
     public List<string> ValidAudiences { get; set; } = [];
 
