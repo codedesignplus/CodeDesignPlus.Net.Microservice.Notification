@@ -64,7 +64,7 @@ public sealed class NotificationHubsPushGateway(INotificationHubClient client, I
     /// <inheritdoc />
     public async Task<PushSendResult> SendAsync(PushMessage message, string tagExpression, CancellationToken cancellationToken)
     {
-        var outcome = await client.SendTemplateNotificationAsync(BuildProperties(message), tagExpression, cancellationToken);
+        var outcome = await client.SendTemplateNotificationAsync(BuildProperties(message, options.Value), tagExpression, cancellationToken);
 
         // El plan Basic no tiene telemetría por mensaje: el TrackingId es lo único con que el soporte de Azure puede
         // seguir un envío, así que va también en la traza.
@@ -81,19 +81,15 @@ public sealed class NotificationHubsPushGateway(INotificationHubClient client, I
     /// Es el objeto <c>message</c> de la API HTTP v1 de FCM sin el token, con expresiones <c>$(prop)</c> en los valores
     /// de texto (https://learn.microsoft.com/azure/notification-hubs/firebase-migration-sdk y
     /// https://learn.microsoft.com/azure/notification-hubs/notification-hubs-templates-cross-platform-push-messages).
-    /// Se arma como JSON y no concatenando texto para que el canal configurado no pueda romper el documento.
+    /// Se arma como JSON y no concatenando texto para que lo configurado no pueda romper el documento.
     /// <c>data</c> solo admite texto, así que todos sus valores son cadenas; una propiedad ausente queda vacía.
     /// </remarks>
-    /// <param name="options">La configuración con el canal y la visibilidad de Android.</param>
+    /// <param name="options">La configuración con la visibilidad de Android.</param>
     /// <returns>El cuerpo de la plantilla.</returns>
     public static string BuildFcmV1Template(PushNotificationsOptions options)
     {
-        var androidNotification = new JObject();
-
-        if (!string.IsNullOrEmpty(options.AndroidChannelId))
-        {
-            androidNotification["channel_id"] = options.AndroidChannelId;
-        }
+        // El canal decide si suena, así que lo pone cada envío y no la plantilla.
+        var androidNotification = new JObject { ["channel_id"] = Expression(PushProperties.Channel) };
 
         if (!string.IsNullOrEmpty(options.AndroidVisibility))
         {
@@ -131,11 +127,13 @@ public sealed class NotificationHubsPushGateway(INotificationHubClient client, I
     /// Las propiedades que el hub vuelca en la plantilla de cada instalación.
     /// </summary>
     /// <param name="message">El aviso.</param>
+    /// <param name="options">La configuración con los canales de Android.</param>
     /// <returns>Las propiedades, todas presentes aunque estén vacías.</returns>
-    public static Dictionary<string, string> BuildProperties(PushMessage message) => new()
+    public static Dictionary<string, string> BuildProperties(PushMessage message, PushNotificationsOptions options) => new()
     {
         [PushProperties.Title] = message.Title,
         [PushProperties.Body] = message.Body,
+        [PushProperties.Channel] = (message.Silent && !string.IsNullOrEmpty(options.AndroidSilentChannelId) ? options.AndroidSilentChannelId : options.AndroidChannelId) ?? string.Empty,
         [PushProperties.NotificationId] = message.NotificationId.ToString(),
         [PushProperties.Tenant] = message.Tenant.ToString(),
         [PushProperties.Kind] = message.Kind,
@@ -146,7 +144,7 @@ public sealed class NotificationHubsPushGateway(INotificationHubClient client, I
     private static string Expression(string property) => $"$({property})";
 
     /// <summary>
-    /// Los nombres de las propiedades de la plantilla, que son también las claves de <c>data</c> que lee la app.
+    /// Los nombres de las propiedades de la plantilla, que son también las claves de <c>data</c> que lee la app (menos el canal).
     /// </summary>
     public static class PushProperties
     {
@@ -159,6 +157,11 @@ public sealed class NotificationHubsPushGateway(INotificationHubClient client, I
         /// Cuerpo del aviso.
         /// </summary>
         public const string Body = "body";
+
+        /// <summary>
+        /// Canal de Android en el que se muestra.
+        /// </summary>
+        public const string Channel = "channel";
 
         /// <summary>
         /// Identificador del aviso en la bandeja.

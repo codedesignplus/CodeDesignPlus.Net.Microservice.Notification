@@ -43,6 +43,11 @@ public class PushNotificationsOptions : IValidatableObject
     public string? AndroidChannelId { get; set; }
 
     /// <summary>
+    /// Canal de Android de los avisos silenciosos. También lo crea la app. Vacío, van por <see cref="AndroidChannelId"/> y suenan.
+    /// </summary>
+    public string? AndroidSilentChannelId { get; set; }
+
+    /// <summary>
     /// Visibilidad de la notificación con el teléfono bloqueado (<c>PRIVATE</c>, <c>PUBLIC</c> o <c>SECRET</c>).
     /// Vacía, decide el sistema.
     /// </summary>

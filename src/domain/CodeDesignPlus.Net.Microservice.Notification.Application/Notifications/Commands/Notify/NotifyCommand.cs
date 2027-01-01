@@ -19,9 +19,10 @@ namespace CodeDesignPlus.Net.Microservice.Notification.Application.Notifications
 /// <param name="JsonPayload">The data that comes with the notice, serialized as JSON.</param>
 /// <param name="SentBy">Who sent the notice.</param>
 /// <param name="OccurredAt">Cuando ocurrio el hecho, que no es cuando se guarda el aviso.</param>
+/// <param name="Silent">Whether the phone shows it without sound.</param>
 public record NotifyCommand(
     Guid Id, Guid Tenant, Audience Audience, string Kind, string Title, string Body,
-    ResourceRef? Resource, string? JsonPayload, Guid SentBy, Instant OccurredAt) : ICommand<bool>;
+    ResourceRef? Resource, string? JsonPayload, Guid SentBy, Instant OccurredAt, bool Silent = false) : ICommand<bool>;
 
 /// <summary>
 /// Validador de <see cref="NotifyCommand"/>.

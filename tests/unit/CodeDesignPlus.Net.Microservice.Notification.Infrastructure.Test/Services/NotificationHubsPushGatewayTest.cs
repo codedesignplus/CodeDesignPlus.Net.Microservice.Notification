@@ -24,6 +24,7 @@ public class NotificationHubsPushGatewayTest
         ConnectionString = "Endpoint=sb://example.servicebus.windows.net/;SharedAccessKeyName=listen-send;SharedAccessKey=key",
         HubName = "hub",
         AndroidChannelId = "notices",
+        AndroidSilentChannelId = "silent-notices",
         AndroidVisibility = "PRIVATE"
     };
 
@@ -35,7 +36,7 @@ public class NotificationHubsPushGatewayTest
 
         // Assert
         Assert.Equal(
-            ("$(title)", "$(body)", "notices", "PRIVATE"),
+            ("$(title)", "$(body)", "$(channel)", "PRIVATE"),
             ((string?)message["notification"]!["title"], (string?)message["notification"]!["body"], (string?)message["android"]!["notification"]!["channel_id"], (string?)message["android"]!["notification"]!["visibility"]));
     }
 
@@ -50,6 +51,22 @@ public class NotificationHubsPushGatewayTest
 
         // Assert
         Assert.Equal(["notificationId", "tenant", "kind", "module", "aggregateId"], data.Properties().Select(x => x.Name));
+    }
+
+    [Theory]
+    [InlineData(false, "silent-notices", "notices")]
+    [InlineData(true, "silent-notices", "silent-notices")]
+    [InlineData(true, "", "notices")]
+    public void BuildProperties_Silent_ChoosesTheChannel(bool silent, string silentChannel, string expected)
+    {
+        // Arrange
+        var options = new PushNotificationsOptions { AndroidChannelId = "notices", AndroidSilentChannelId = silentChannel };
+
+        // Act
+        var properties = NotificationHubsPushGateway.BuildProperties(new PushMessage(NotificationId, Tenant, "k", "t", "b", null, null, silent), options);
+
+        // Assert
+        Assert.Equal(expected, properties["channel"]);
     }
 
     [Fact]

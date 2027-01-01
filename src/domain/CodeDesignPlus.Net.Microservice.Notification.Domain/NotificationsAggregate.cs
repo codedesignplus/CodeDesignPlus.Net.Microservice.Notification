@@ -43,6 +43,9 @@ public class NotificationsAggregate(Guid id) : AggregateRootBase(id)
     /// <summary>Cuando ocurrio el hecho, que no es cuando se guardo el aviso.</summary>
     public Instant OccurredAt { get; private set; }
 
+    /// <summary>Si el telefono lo muestra sin sonar ni vibrar. Miembro suelto (regla 31): sin el, el aviso suena.</summary>
+    public bool Silent { get; private set; }
+
     /// <summary>
     /// Cuando se hizo la tarea que el aviso pedia: desde entonces no cuenta como pendiente en la campana de nadie.
     /// </summary>
@@ -64,7 +67,7 @@ public class NotificationsAggregate(Guid id) : AggregateRootBase(id)
     /// </remarks>
     public static NotificationsAggregate CreateNotice(
         Guid id, Audience audience, string kind, string title, string body,
-        ResourceRef? resource, string? payload, Guid tenant, Guid createdBy, Instant occurredAt)
+        ResourceRef? resource, string? payload, Guid tenant, Guid createdBy, Instant occurredAt, bool silent = false)
     {
         DomainGuard.IsNullOrEmpty(kind, Errors.NotificationKindIsRequired);
         DomainGuard.IsNullOrEmpty(title, Errors.NotificationTitleIsRequired);
@@ -78,6 +81,7 @@ public class NotificationsAggregate(Guid id) : AggregateRootBase(id)
             Resource = resource,
             PayloadPreview = payload,
             OccurredAt = occurredAt,
+            Silent = silent,
             SentAt = SystemClock.Instance.GetCurrentInstant(),
             CreatedAt = SystemClock.Instance.GetCurrentInstant(),
             CreatedBy = createdBy,

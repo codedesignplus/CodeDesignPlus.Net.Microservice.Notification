@@ -10,4 +10,5 @@ namespace CodeDesignPlus.Net.Microservice.Notification.Domain.Services;
 /// <param name="Body">Cuerpo del aviso.</param>
 /// <param name="Module">Módulo del recurso al que lleva el aviso, si lleva a alguno.</param>
 /// <param name="AggregateId">Agregado al que lleva el aviso, si lleva a alguno.</param>
-public sealed record PushMessage(Guid NotificationId, Guid Tenant, string Kind, string Title, string Body, string? Module, string? AggregateId);
+/// <param name="Silent">Si el teléfono lo muestra sin sonar.</param>
+public sealed record PushMessage(Guid NotificationId, Guid Tenant, string Kind, string Title, string Body, string? Module, string? AggregateId, bool Silent = false);

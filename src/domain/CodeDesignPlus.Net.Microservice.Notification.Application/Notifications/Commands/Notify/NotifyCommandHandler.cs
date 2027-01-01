@@ -38,7 +38,7 @@ public class NotifyCommandHandler(INotifierGateway notifier, INotificationsRepos
 
         var aggregate = NotificationsAggregate.CreateNotice(
             request.Id, request.Audience, request.Kind, request.Title, request.Body,
-            request.Resource, request.JsonPayload, request.Tenant, request.SentBy, request.OccurredAt);
+            request.Resource, request.JsonPayload, request.Tenant, request.SentBy, request.OccurredAt, request.Silent);
 
         // El cierre va directo y el aviso por una cola: si la tarea ya se hizo despues del hecho que avisa, el aviso nace
         // cerrado y no se empuja, porque ya no hay nada que hacer (pendings/325).

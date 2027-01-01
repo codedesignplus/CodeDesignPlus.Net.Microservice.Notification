@@ -39,7 +39,7 @@ public class SendPushCommandHandler(IPushGateway pushGateway, INotificationsRepo
             return Unit.Value;
         }
 
-        var message = new PushMessage(notice.Id, notice.Tenant, notice.Kind ?? string.Empty, notice.Title ?? string.Empty, notice.Body ?? string.Empty, notice.Resource?.Module, notice.Resource?.AggregateId);
+        var message = new PushMessage(notice.Id, notice.Tenant, notice.Kind ?? string.Empty, notice.Title ?? string.Empty, notice.Body ?? string.Empty, notice.Resource?.Module, notice.Resource?.AggregateId, notice.Silent);
 
         foreach (var expression in PushTags.ExpressionsFor(notice.Audience, notice.Tenant))
         {

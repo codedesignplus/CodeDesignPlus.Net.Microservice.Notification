@@ -39,7 +39,8 @@ public class InboxService(IMediator mediator) : Inbox.InboxBase
                     ToResource(request.Resource),
                     request.JsonPayload,
                     ParseGuid(request.SentBy, nameof(request.SentBy)),
-                    ToInstant(request.OccurredAt));
+                    ToInstant(request.OccurredAt),
+                    request.Silent);
 
                 var result = await mediator.Send(command, context.CancellationToken);
 

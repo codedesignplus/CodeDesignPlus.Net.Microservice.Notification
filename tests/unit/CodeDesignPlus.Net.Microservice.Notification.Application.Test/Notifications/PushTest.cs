@@ -328,6 +328,29 @@ public class PushTest
         Assert.True(result.IsValid);
     }
 
+    /// <summary>
+    /// The notice keeps whether it is silent: the job reads it again from the inbox.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SendPush_StoredNotice_KeepsWhetherItIsSilent(bool silent)
+    {
+        // Arrange
+        NotificationsAggregate? stored = null;
+        pushGateway.SetupGet(x => x.IsEnabled).Returns(true);
+        repository.Setup(x => x.CreateAsync(It.IsAny<NotificationsAggregate>(), It.IsAny<CancellationToken>())).Callback<NotificationsAggregate, CancellationToken>((x, _) => stored = x).Returns(Task.CompletedTask);
+
+        await BuildNotifyHandler().Handle(Notice(Tenant, Audience.ForUsers([Owner])) with { Silent = silent }, default);
+        repository.Setup(x => x.FindAsync<NotificationsAggregate>(Id, Tenant, It.IsAny<CancellationToken>())).ReturnsAsync(stored!);
+
+        // Act
+        await BuildSendHandler().Handle(new SendPushCommand(Id, Tenant), default);
+
+        // Assert
+        pushGateway.Verify(x => x.SendAsync(It.Is<PushMessage>(m => m.Silent == silent), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
     [Fact]
     public async Task SendPush_PushDisabled_DoesNothing()
     {

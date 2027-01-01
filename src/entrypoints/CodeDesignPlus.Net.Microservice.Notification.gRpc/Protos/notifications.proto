@@ -73,6 +73,8 @@ message NotificationRequest {
   string   sentBy      = 9;
   //Cuando ocurrio el hecho, que no es cuando se guardo el aviso.
   google.protobuf.Timestamp occurredAt = 10;
+  //El telefono lo muestra sin sonar ni vibrar. La bandeja lo guarda igual.
+  bool     silent      = 11;
 }
 
 message Audience {
